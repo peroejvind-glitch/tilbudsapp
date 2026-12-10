@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", ui-serif, Georgia, serif;
+  --color-bench: #1a2420;
+  --color-bench-raised: #24302b;
+  --color-cream: #f4efe4;
+  --color-copper: #b4532a;
+  --color-desk: #ebe4d4;
+  --color-sheet: #fffdf8;
+  --color-ink: #1c1915;
+  --color-muted: #5e584f;
+  --color-line: #e6dccb;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--color-desk);
+  color: var(--color-ink);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+input::placeholder {
+  color: #6b645b;
+  opacity: 1;
+}
+
+::selection {
+  background: #e7c3ae;
+}
+
+.quote-panel {
+  container-type: inline-size;
+}
+
+.spec-cards {
+  display: none;
+}
+
+.spec-table {
+  display: table;
+  width: 100%;
+}
+
+@container (max-width: 760px) {
+  .spec-cards {
+    display: grid;
+  }
+
+  .spec-table {
+    display: none;
+  }
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+    size: A4;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  .app-shell {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    max-width: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+
+  .spec-cards {
+    display: none !important;
+  }
+
+  .spec-table {
+    display: table !important;
+    width: 100% !important;
+    table-layout: fixed;
+    font-size: 11px;
+  }
+
+  .spec-table th,
+  .spec-table td {
+    padding: 4px 3px !important;
+    white-space: normal !important;
+  }
+}
