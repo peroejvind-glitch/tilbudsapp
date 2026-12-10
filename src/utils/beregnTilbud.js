@@ -1,3 +1,5 @@
+import { findForingsvej } from "../data/elKatalog.js"
+
 const MOMS_SATS = 0.25
 
 function tilTal(vaerdi) {
@@ -18,7 +20,8 @@ function rundoere(tal) {
 
 /**
  * Regner et el-tilbud.
- * Materialer får avance. Arbejdsløn er timer × timepris uden avance.
+ * Materialer får avance, også ekstra materialer fra en føringsvej.
+ * Arbejdsløn er timer × tidsfaktor × timepris uden avance.
  * Moms er 25 % af totalen ekskl. moms.
  *
  * @param {{
@@ -30,6 +33,7 @@ function rundoere(tal) {
  *     antal?: number | string,
  *     materialepris?: number | string,
  *     timer?: number | string,
+ *     foringsvejId?: string | null,
  *     fritekst?: boolean,
  *   }>,
  *   timepris?: number | string,
@@ -50,11 +54,19 @@ export function beregnTilbud({
     const antal = tilTal(linje?.antal)
     const timerPrEnhed = tilTal(linje?.timer)
     const materialepris = tilTal(linje?.materialepris)
-    const arbejdstimer = rundoere(antal * timerPrEnhed)
-    const materialer = rundoere(antal * materialepris * avanceFaktor)
+    const foringsvej = findForingsvej(linje?.foringsvejId)
+    const raaFaktor = foringsvej ? tilTal(foringsvej.tidsfaktor) : 0
+    const tidsfaktor = raaFaktor > 0 ? raaFaktor : 1
+    const ekstraMaterialer = Array.isArray(foringsvej?.ekstraMaterialer) ? foringsvej.ekstraMaterialer : []
+    const ekstraPris = ekstraMaterialer.reduce((sum, materiale) => sum + tilTal(materiale?.materialepris), 0)
+    const arbejdstimer = rundoere(antal * timerPrEnhed * tidsfaktor)
+    const materialer = rundoere(antal * (materialepris + ekstraPris) * avanceFaktor)
     const arbejdslon = rundoere(arbejdstimer * sikkerTimepris)
     const iAlt = rundoere(materialer + arbejdslon)
     const navn = typeof linje?.navn === "string" ? linje.navn.trim() : ""
+    const foringsvejMaterialer = ekstraMaterialer
+      .map((materiale) => (typeof materiale?.navn === "string" ? materiale.navn.trim() : ""))
+      .filter(Boolean)
 
     return {
       id: linje?.id ?? `linje-${index}`,
@@ -67,6 +79,8 @@ export function beregnTilbud({
       arbejdslon,
       iAlt,
       fritekst: Boolean(linje?.fritekst),
+      foringsvej: foringsvej?.navn ?? "",
+      foringsvejMaterialer,
     }
   })
 

@@ -1,5 +1,7 @@
 // Kostpris er kr. ekskl. moms pr. enhed. Timer er estimeret tidsforbrug pr. enhed.
 // Avance lægges ikke på her — den regnes i beregnTilbud.
+// En linje kan pege på en føringsvej med foringsvejId. Tidsfaktoren ganges på
+// timerne, og ekstra materialer lægges oven i kostprisen pr. linjens enhed.
 
 /**
  * @typedef {Object} KatalogPost
@@ -9,6 +11,25 @@
  * @property {"stk" | "m" | "time"} enhed
  * @property {number} materialepris
  * @property {number} timer
+ * @property {string} [foringsvejId]
+ */
+
+/**
+ * @typedef {Object} EkstraMateriale
+ * @property {string} id
+ * @property {string} navn
+ * @property {string} beskrivelse
+ * @property {"stk" | "m" | "time"} enhed
+ * @property {number} materialepris
+ */
+
+/**
+ * @typedef {Object} Foringsvej
+ * @property {string} id
+ * @property {string} navn
+ * @property {string} beskrivelse
+ * @property {number} tidsfaktor
+ * @property {EkstraMateriale[]} ekstraMaterialer
  */
 
 /** @type {KatalogPost[]} */
@@ -48,10 +69,11 @@ export const elKatalog = [
   {
     id: "kabeltraek",
     navn: "Kabeltræk",
-    beskrivelse: "Installationskabel ved let fremkommelighed. Antal i meter",
+    beskrivelse: "Installationskabel. Antal i meter. Grundtiden gælder let fremkommelighed",
     enhed: "m",
     materialepris: 22,
     timer: 0.12,
+    foringsvejId: "over-loft",
   },
   {
     id: "afbryder",
@@ -78,3 +100,86 @@ export const elKatalog = [
     timer: 0.75,
   },
 ]
+
+/** @type {Foringsvej[]} */
+export const foringsveje = [
+  {
+    id: "over-loft",
+    navn: "Over loft",
+    beskrivelse: "Føring over loft eller i skunk med let adgang",
+    tidsfaktor: 1.0,
+    ekstraMaterialer: [],
+  },
+  {
+    id: "i-roer-paa-vaeg",
+    navn: "I rør på væg",
+    beskrivelse: "Synlig føring i installationsrør på væg",
+    tidsfaktor: 1.3,
+    ekstraMaterialer: [
+      {
+        id: "ror",
+        navn: "Rør",
+        beskrivelse: "Installationsrør med bøjler",
+        enhed: "m",
+        materialepris: 12,
+      },
+    ],
+  },
+  {
+    id: "i-hulmur",
+    navn: "I hulmur",
+    beskrivelse: "Føring i hulmur eller forsatsvæg",
+    tidsfaktor: 1.4,
+    ekstraMaterialer: [
+      {
+        id: "ror",
+        navn: "Rør",
+        beskrivelse: "Installationsrør",
+        enhed: "m",
+        materialepris: 12,
+      },
+    ],
+  },
+  {
+    id: "rillet-i-murvaerk",
+    navn: "Rillet i murværk",
+    beskrivelse: "Rille i mur med rør, lukket med mørtel",
+    tidsfaktor: 1.8,
+    ekstraMaterialer: [
+      {
+        id: "ror",
+        navn: "Rør",
+        beskrivelse: "Installationsrør i rillen",
+        enhed: "m",
+        materialepris: 12,
+      },
+      {
+        id: "moertel",
+        navn: "Mørtel",
+        beskrivelse: "Mørtel til lukning af rille",
+        enhed: "m",
+        materialepris: 8,
+      },
+    ],
+  },
+  {
+    id: "i-jord",
+    navn: "I jord",
+    beskrivelse: "Nedgravet føring i kabelrør",
+    tidsfaktor: 2.2,
+    ekstraMaterialer: [
+      {
+        id: "kabelroer",
+        navn: "Kabelrør",
+        beskrivelse: "Kabelrør til føring i jord",
+        enhed: "m",
+        materialepris: 28,
+      },
+    ],
+  },
+]
+
+export function findForingsvej(id) {
+  if (typeof id !== "string" || id.length === 0) return undefined
+  return foringsveje.find((vej) => vej.id === id)
+}

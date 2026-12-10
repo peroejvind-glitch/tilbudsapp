@@ -31,6 +31,16 @@ function antalTekst(antal, enhed) {
   return `${vist} ${enhed}`
 }
 
+function foringsvejTekst(linje) {
+  if (!linje.foringsvej) return ""
+  const navne = Array.isArray(linje.foringsvejMaterialer)
+    ? linje.foringsvejMaterialer.map((navn) => navn.toLowerCase()).filter(Boolean)
+    : []
+  if (navne.length === 0) return `Føringsvej: ${linje.foringsvej}`
+  const liste = navne.length === 1 ? navne[0] : `${navne.slice(0, -1).join(", ")} og ${navne.at(-1)}`
+  return `Føringsvej: ${linje.foringsvej} med ${liste}`
+}
+
 export function TilbudsVisning({ tilbud }) {
   const [stempel] = useState(() => new Date())
   const resultat = beregnTilbud(tilbud)
@@ -108,6 +118,7 @@ export function TilbudsVisning({ tilbud }) {
                   <p className="text-sm text-muted">
                     {antalTekst(linje.antal, linje.enhed)} · {tal.format(linje.timer)} t
                   </p>
+                  {foringsvejTekst(linje) ? <p className="text-sm text-muted">{foringsvejTekst(linje)}</p> : null}
                   <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                     <dt>Materialer</dt>
                     <dd className="text-right tabular-nums">{kroner.format(linje.materialer)}</dd>
@@ -163,6 +174,9 @@ export function TilbudsVisning({ tilbud }) {
                   <tr key={linje.id} className="border-b border-line align-top">
                     <th scope="row" className="py-2 pr-2 font-semibold text-ink">
                       {linje.navn || "Fritekstlinje"}
+                      {foringsvejTekst(linje) ? (
+                        <span className="mt-0.5 block text-xs font-normal text-muted">{foringsvejTekst(linje)}</span>
+                      ) : null}
                     </th>
                     <td className="py-2 pr-2">{antalTekst(linje.antal, linje.enhed)}</td>
                     <td className="py-2 pr-2 text-right tabular-nums">{kroner.format(linje.materialer)}</td>

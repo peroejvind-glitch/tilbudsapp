@@ -1,4 +1,4 @@
-import { elKatalog } from "../data/elKatalog.js"
+import { elKatalog, foringsveje } from "../data/elKatalog.js"
 import { beregnTilbud } from "../utils/beregnTilbud.js"
 
 const kroner = new Intl.NumberFormat("da-DK", {
@@ -8,6 +8,11 @@ const kroner = new Intl.NumberFormat("da-DK", {
 
 const tal = new Intl.NumberFormat("da-DK", {
   maximumFractionDigits: 2,
+})
+
+const faktorTal = new Intl.NumberFormat("da-DK", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
 })
 
 const enheder = [
@@ -36,6 +41,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
           antal: 1,
           materialepris: post.materialepris,
           timer: post.timer,
+          foringsvejId: post.foringsvejId ?? null,
           fritekst: false,
         },
       ],
@@ -55,6 +61,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
           antal: 1,
           materialepris: 0,
           timer: 0,
+          foringsvejId: null,
           fritekst: true,
         },
       ],
@@ -213,6 +220,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
             <ul className="mt-3 grid gap-3">
               {tilbud.linjer.map((linje) => {
                 const spec = resultat.specifikation.find((punkt) => punkt.id === linje.id)
+                const valgtForingsvej = foringsveje.find((vej) => vej.id === linje.foringsvejId)
                 return (
                   <li key={linje.id} className="rounded-lg bg-bench-raised p-3">
                     <div className="flex items-start justify-between gap-3">
@@ -285,9 +293,41 @@ export function OpgaveBygger({ tilbud, onChange }) {
                         />
                       </label>
                     </div>
+                    <label className="mt-2 block text-xs text-cream/70" htmlFor={`foringsvej-${linje.id}`}>
+                      Føringsvej
+                      <select
+                        id={`foringsvej-${linje.id}`}
+                        className="mt-1 w-full rounded-md bg-cream px-2 py-2 text-sm text-ink outline-none"
+                        value={linje.foringsvejId ?? ""}
+                        onChange={(event) =>
+                          opdaterLinje(linje.id, { foringsvejId: event.target.value || null })
+                        }
+                      >
+                        <option value="">Ingen</option>
+                        {foringsveje.map((vej) => (
+                          <option key={vej.id} value={vej.id}>
+                            {vej.navn} · faktor {faktorTal.format(vej.tidsfaktor)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {valgtForingsvej ? (
+                      <p className="mt-1 text-xs text-cream/65">
+                        Tidsfaktor {faktorTal.format(valgtForingsvej.tidsfaktor)} på linjens timer
+                        {valgtForingsvej.ekstraMaterialer.length > 0
+                          ? `. Ekstra pr. ${linje.enhed}: ${valgtForingsvej.ekstraMaterialer
+                              .map(
+                                (materiale) =>
+                                  `${materiale.navn.toLowerCase()} ${kroner.format(materiale.materialepris)}`,
+                              )
+                              .join(", ")}`
+                          : ". Ingen ekstra materialer"}
+                      </p>
+                    ) : null}
                     {spec ? (
                       <p className="mt-2 text-xs text-cream/70">
                         Linje ekskl. moms: {kroner.format(spec.iAlt)}
+                        {spec.foringsvej ? ` · ${tal.format(spec.timer)} t` : ""}
                       </p>
                     ) : null}
                   </li>
