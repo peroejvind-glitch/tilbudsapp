@@ -1,5 +1,13 @@
-import { besvaerlighedsGrader, elKatalog, monteringsMetoder } from "../data/elKatalog.js"
+import { useEffect } from "react"
+import {
+  besvaerlighedsGrader,
+  elKatalog,
+  monteringsMetoderForKategori,
+  standardMonteringsMetodeId,
+} from "../data/elKatalog.js"
 import { beregnTilbud } from "../utils/beregnTilbud.js"
+
+const STANDARD_TIMEPRIS = 695
 
 const kroner = new Intl.NumberFormat("da-DK", {
   style: "currency",
@@ -17,13 +25,43 @@ const enheder = [
 ]
 
 export function OpgaveBygger({ tilbud, onChange }) {
+  useEffect(() => {
+    onChange((nu) => {
+      const naeste = { ...nu }
+      let aendret = false
+
+      if (Number(nu.timepris) === 550 || nu.timepris === "" || nu.timepris == null) {
+        naeste.timepris = STANDARD_TIMEPRIS
+        aendret = true
+      }
+      if (nu.besvaerlighedsGradId == null) {
+        naeste.besvaerlighedsGradId = "standard"
+        aendret = true
+      }
+      if (nu.inkluderServicevogn == null) {
+        naeste.inkluderServicevogn = false
+        aendret = true
+      }
+      if (nu.inkluderSlutkontrol == null) {
+        naeste.inkluderSlutkontrol = false
+        aendret = true
+      }
+
+      return aendret ? naeste : nu
+    })
+  }, [onChange])
+
   const resultat = beregnTilbud(tilbud)
+  const besvaerlighedsGradId = tilbud.besvaerlighedsGradId ?? "standard"
+  const inkluderServicevogn = Boolean(tilbud.inkluderServicevogn)
+  const inkluderSlutkontrol = Boolean(tilbud.inkluderSlutkontrol)
 
   function saetFelt(felt, vaerdi) {
     onChange((nu) => ({ ...nu, [felt]: vaerdi }))
   }
 
   function tilfoejFraKatalog(post) {
+    const monteringsMetodeId = standardMonteringsMetodeId(post.kategori)
     onChange((nu) => ({
       ...nu,
       linjer: [
@@ -37,8 +75,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
           materialepris: post.materialepris,
           timer: post.timer,
           kategori: post.kategori,
-          monteringsMetodeId:
-            monteringsMetoder.find((metode) => metode.kategori === post.kategori)?.id ?? null,
+          monteringsMetodeId,
           fritekst: false,
         },
       ],
@@ -58,7 +95,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
           antal: 1,
           materialepris: 0,
           timer: 0,
-          kategori: null,
+          kategori: "generel",
           monteringsMetodeId: null,
           fritekst: true,
         },
@@ -126,6 +163,43 @@ export function OpgaveBygger({ tilbud, onChange }) {
                 />
                 <span className="shrink-0 text-xs text-muted">%</span>
               </span>
+            </label>
+          </div>
+          <label className="mt-3 block text-xs text-cream/70" htmlFor="besvaerlighed">
+            Besværlighedsgrad
+            <select
+              id="besvaerlighed"
+              className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+              value={besvaerlighedsGradId}
+              onChange={(event) => saetFelt("besvaerlighedsGradId", event.target.value)}
+            >
+              {besvaerlighedsGrader.map((grad) => (
+                <option key={grad.id} value={grad.id}>
+                  {grad.navn}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-3 grid gap-2">
+            <label className="flex items-start gap-2 text-xs text-cream/80" htmlFor="servicevogn">
+              <input
+                id="servicevogn"
+                type="checkbox"
+                className="mt-0.5"
+                checked={inkluderServicevogn}
+                onChange={(event) => saetFelt("inkluderServicevogn", event.target.checked)}
+              />
+              <span>Inkluder servicevogn/kørsel (395 kr. ekskl. moms)</span>
+            </label>
+            <label className="flex items-start gap-2 text-xs text-cream/80" htmlFor="slutkontrol">
+              <input
+                id="slutkontrol"
+                type="checkbox"
+                className="mt-0.5"
+                checked={inkluderSlutkontrol}
+                onChange={(event) => saetFelt("inkluderSlutkontrol", event.target.checked)}
+              />
+              <span>Inkluder lovpligtig slutkontrol</span>
             </label>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-cream/65">
@@ -255,7 +329,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
             <ul className="mt-3 grid gap-3">
               {tilbud.linjer.map((linje) => {
                 const spec = resultat.specifikation.find((punkt) => punkt.id === linje.id)
-                const metoder = monteringsMetoder.filter((metode) => metode.kategori === linje.kategori)
+                const metoder = monteringsMetoderForKategori(linje.kategori)
                 return (
                   <li key={linje.id} className="rounded-lg bg-bench-raised p-3">
                     <div className="flex items-start justify-between gap-3">
@@ -278,6 +352,25 @@ export function OpgaveBygger({ tilbud, onChange }) {
                         Fjern
                       </button>
                     </div>
+                    {metoder.length > 0 ? (
+                      <label className="mt-2 block text-xs text-cream/70" htmlFor={`montering-${linje.id}`}>
+                        Montering / føringsvej
+                        <select
+                          id={`montering-${linje.id}`}
+                          className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                          value={linje.monteringsMetodeId ?? metoder[0].id}
+                          onChange={(event) =>
+                            opdaterLinje(linje.id, { monteringsMetodeId: event.target.value })
+                          }
+                        >
+                          {metoder.map((metode) => (
+                            <option key={metode.id} value={metode.id}>
+                              {metode.navn}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
                     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <label className="text-xs text-cream/70" htmlFor={`antal-${linje.id}`}>
                         Antal

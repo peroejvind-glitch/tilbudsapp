@@ -31,9 +31,12 @@ function antalTekst(antal, enhed) {
   return `${vist} ${enhed}`
 }
 
-function visNavn(linje) {
+function linjeTitel(linje) {
   const navn = linje.navn || "Fritekstlinje"
-  return linje.montering ? `${navn} (${linje.montering})` : navn
+  if (linje.monteringsMetodeNavn) {
+    return `${navn} (${linje.monteringsMetodeNavn})`
+  }
+  return navn
 }
 
 export function TilbudsVisning({ tilbud }) {
@@ -110,7 +113,7 @@ export function TilbudsVisning({ tilbud }) {
             {harLinjer ? (
               visteLinjer.map((linje) => (
                 <li key={linje.id} className="border-b border-line pb-3">
-                  <p className="font-semibold">{visNavn(linje)}</p>
+                  <p className="font-semibold">{linjeTitel(linje)}</p>
                   <p className="text-sm text-muted">
                     {antalTekst(linje.antal, linje.enhed)} · {tal.format(linje.timer)} t
                   </p>
@@ -168,7 +171,7 @@ export function TilbudsVisning({ tilbud }) {
                 visteLinjer.map((linje) => (
                   <tr key={linje.id} className="border-b border-line align-top">
                     <th scope="row" className="py-2 pr-2 font-semibold text-ink">
-                      {visNavn(linje)}
+                      {linjeTitel(linje)}
                     </th>
                     <td className="py-2 pr-2">{antalTekst(linje.antal, linje.enhed)}</td>
                     <td className="py-2 pr-2 text-right tabular-nums">{kroner.format(linje.materialer)}</td>

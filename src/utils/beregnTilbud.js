@@ -1,4 +1,9 @@
-import { findBesvaerlighedsGrad, findMonteringsMetode } from "../data/elKatalog.js"
+import {
+  SERVICEVOGN_PRIS,
+  SLUTKONTROL_TIMER,
+  findBesvaerlighedsGrad,
+  findMonteringsMetode,
+} from "../data/elKatalog.js"
 
 const MOMS_SATS = 0.25
 const SERVICEVOGN_PRIS = 395
@@ -27,11 +32,8 @@ function positivFaktor(vaerdi, ellers) {
 
 /**
  * Regner et el-tilbud.
- * Timer ganges med monteringsmetodens tidsfaktor og besværlighedsgraden.
- * Ekstra materiale fra monteringen lægges på kostprisen før avance.
- * Føringsvejens tidsfaktor bruges ikke.
- * Servicevogn er et fast beløb ekskl. moms uden avance.
- * Slutkontrol lægger et fast timetal på arbejdslønnen.
+ * Materialer får avance. Arbejdsløn er timer × timepris uden avance.
+ * Timer ganges med monteringsmetode og besværlighedsgrad.
  * Moms er 25 % af totalen ekskl. moms.
  *
  * @param {{
@@ -45,38 +47,40 @@ function positivFaktor(vaerdi, ellers) {
  *     timer?: number | string,
  *     monteringsMetodeId?: string | null,
  *     fritekst?: boolean,
+ *     kategori?: string,
+ *     monteringsMetodeId?: string | null,
  *   }>,
  *   timepris?: number | string,
  *   avanceProcent?: number | string,
- *   besvaerlighedsGradId?: string | null,
- *   medServicevogn?: boolean,
- *   medSlutkontrol?: boolean,
+ *   besvaerlighedsGradId?: string,
+ *   inkluderServicevogn?: boolean,
+ *   inkluderSlutkontrol?: boolean,
  * }} [input]
  */
 export function beregnTilbud({
   linjer = [],
   timepris = 0,
   avanceProcent = 0,
-  besvaerlighedsGradId,
-  medServicevogn = false,
-  medSlutkontrol = false,
+  besvaerlighedsGradId = "standard",
+  inkluderServicevogn = false,
+  inkluderSlutkontrol = false,
 } = {}) {
   const sikkerTimepris = tilTal(timepris)
   const sikkerAvance = tilTal(avanceProcent)
   const avanceFaktor = 1 + sikkerAvance / 100
   const liste = Array.isArray(linjer) ? linjer : []
-  const grad = findBesvaerlighedsGrad(besvaerlighedsGradId) ?? findBesvaerlighedsGrad("standard")
-  const gradFaktor = positivFaktor(grad?.tidsFaktor, 1)
+  const besvaerlighed = findBesvaerlighedsGrad(besvaerlighedsGradId)
+  const besvaerlighedsFaktor = besvaerlighed.faktor
 
   const specifikation = liste.map((linje, index) => {
     const antal = tilTal(linje?.antal)
     const timerPrEnhed = tilTal(linje?.timer)
     const materialepris = tilTal(linje?.materialepris)
     const metode = findMonteringsMetode(linje?.monteringsMetodeId)
-    const metodeFaktor = positivFaktor(metode?.tidsFaktor, 1)
-    const ekstraPris = metode ? tilTal(metode.ekstraMaterialePris) : 0
-    const arbejdstimer = rundoere(antal * timerPrEnhed * metodeFaktor * gradFaktor)
-    const materialer = rundoere(antal * (materialepris + ekstraPris) * avanceFaktor)
+    const tidsFaktor = metode?.tidsFaktor ?? 1
+    const ekstraMateriale = metode?.ekstraMaterialePris ?? 0
+    const arbejdstimer = rundoere(antal * timerPrEnhed * tidsFaktor * besvaerlighedsFaktor)
+    const materialer = rundoere(antal * (materialepris + ekstraMateriale) * avanceFaktor)
     const arbejdslon = rundoere(arbejdstimer * sikkerTimepris)
     const iAlt = rundoere(materialer + arbejdslon)
     const navn = typeof linje?.navn === "string" ? linje.navn.trim() : ""
@@ -92,9 +96,49 @@ export function beregnTilbud({
       arbejdslon,
       iAlt,
       fritekst: Boolean(linje?.fritekst),
-      montering: metode?.navn ?? "",
+      monteringsMetodeNavn: metode?.navn ?? null,
+      kategori: typeof linje?.kategori === "string" ? linje.kategori : null,
     }
   })
+
+  if (inkluderServicevogn) {
+    const materialer = rundoere(SERVICEVOGN_PRIS)
+    specifikation.push({
+      id: "tilvalg-servicevogn",
+      navn: "Servicevogn/kørsel",
+      beskrivelse: "Fast tillæg for servicevogn og kørsel",
+      enhed: "stk",
+      antal: 1,
+      materialer,
+      timer: 0,
+      arbejdslon: 0,
+      iAlt: materialer,
+      fritekst: false,
+      monteringsMetodeNavn: null,
+      kategori: null,
+      tilvalg: true,
+    })
+  }
+
+  if (inkluderSlutkontrol) {
+    const timer = rundoere(SLUTKONTROL_TIMER)
+    const arbejdslon = rundoere(timer * sikkerTimepris)
+    specifikation.push({
+      id: "tilvalg-slutkontrol",
+      navn: "Lovpligtig slutkontrol & test",
+      beskrivelse: "Lovpligtig slutkontrol og test af installationen",
+      enhed: "stk",
+      antal: 1,
+      materialer: 0,
+      timer,
+      arbejdslon,
+      iAlt: arbejdslon,
+      fritekst: false,
+      monteringsMetodeNavn: null,
+      kategori: null,
+      tilvalg: true,
+    })
+  }
 
   const materialer = rundoere(specifikation.reduce((sum, linje) => sum + linje.materialer, 0))
   const arbejdslonLinjer = specifikation.reduce((sum, linje) => sum + linje.arbejdslon, 0)
@@ -150,5 +194,9 @@ export function beregnTilbud({
     momsSats: MOMS_SATS,
     timepris: sikkerTimepris,
     avanceProcent: sikkerAvance,
+    besvaerlighedsGradId: besvaerlighed.id,
+    besvaerlighedsGradNavn: besvaerlighed.navn,
+    inkluderServicevogn: Boolean(inkluderServicevogn),
+    inkluderSlutkontrol: Boolean(inkluderSlutkontrol),
   }
 }

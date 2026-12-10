@@ -4,6 +4,10 @@
 // men deres tidsfaktor indgår ikke i beregningen.
 
 /**
+ * @typedef {"punkt" | "kabel" | "generel"} OpgaveKategori
+ */
+
+/**
  * @typedef {Object} KatalogPost
  * @property {string} id
  * @property {string} navn
@@ -11,25 +15,23 @@
  * @property {"stk" | "m" | "time"} enhed
  * @property {number} materialepris
  * @property {number} timer
- * @property {"punkt" | "kabel" | "generel"} kategori
+ * @property {OpgaveKategori} kategori
  */
 
 /**
- * @typedef {Object} EkstraMateriale
+ * @typedef {Object} MonteringsMetode
  * @property {string} id
  * @property {string} navn
- * @property {string} beskrivelse
- * @property {"stk" | "m" | "time"} enhed
- * @property {number} materialepris
+ * @property {"punkt" | "kabel"} kategori
+ * @property {number} tidsFaktor
+ * @property {number} ekstraMaterialePris
  */
 
 /**
- * @typedef {Object} Foringsvej
+ * @typedef {Object} BesvaerlighedsGrad
  * @property {string} id
  * @property {string} navn
- * @property {string} beskrivelse
- * @property {number} tidsfaktor
- * @property {EkstraMateriale[]} ekstraMaterialer
+ * @property {number} faktor
  */
 
 /** @type {KatalogPost[]} */
@@ -55,10 +57,11 @@ export const elKatalog = [
   {
     id: "gruppetavle",
     navn: "Gruppetavle",
-    beskrivelse: "Udskiftning af tavle med 12 grupper",
+    beskrivelse:
+      "Udskiftning af gruppetavle (12 grupper) inkl. transientbeskyttelse, opmærkning og slutkontrol",
     enhed: "stk",
-    materialepris: 3180,
-    timer: 5,
+    materialepris: 4200,
+    timer: 6.5,
     kategori: "generel",
   },
   {
@@ -108,98 +111,6 @@ export const elKatalog = [
   },
 ]
 
-/** @type {Foringsvej[]} */
-export const foringsveje = [
-  {
-    id: "over-loft",
-    navn: "Over loft",
-    beskrivelse: "Føring over loft eller i skunk med let adgang",
-    tidsfaktor: 1.0,
-    ekstraMaterialer: [],
-  },
-  {
-    id: "i-roer-paa-vaeg",
-    navn: "I rør på væg",
-    beskrivelse: "Synlig føring i installationsrør på væg",
-    tidsfaktor: 1.3,
-    ekstraMaterialer: [
-      {
-        id: "ror",
-        navn: "Rør",
-        beskrivelse: "Installationsrør med bøjler",
-        enhed: "m",
-        materialepris: 12,
-      },
-    ],
-  },
-  {
-    id: "i-hulmur",
-    navn: "I hulmur",
-    beskrivelse: "Føring i hulmur eller forsatsvæg",
-    tidsfaktor: 1.4,
-    ekstraMaterialer: [
-      {
-        id: "ror",
-        navn: "Rør",
-        beskrivelse: "Installationsrør",
-        enhed: "m",
-        materialepris: 12,
-      },
-    ],
-  },
-  {
-    id: "rillet-i-murvaerk",
-    navn: "Rillet i murværk",
-    beskrivelse: "Rille i mur med rør, lukket med mørtel",
-    tidsfaktor: 1.8,
-    ekstraMaterialer: [
-      {
-        id: "ror",
-        navn: "Rør",
-        beskrivelse: "Installationsrør i rillen",
-        enhed: "m",
-        materialepris: 12,
-      },
-      {
-        id: "moertel",
-        navn: "Mørtel",
-        beskrivelse: "Mørtel til lukning af rille",
-        enhed: "m",
-        materialepris: 8,
-      },
-    ],
-  },
-  {
-    id: "i-jord",
-    navn: "I jord",
-    beskrivelse: "Nedgravet føring i kabelrør",
-    tidsfaktor: 2.2,
-    ekstraMaterialer: [
-      {
-        id: "kabelroer",
-        navn: "Kabelrør",
-        beskrivelse: "Kabelrør til føring i jord",
-        enhed: "m",
-        materialepris: 28,
-      },
-    ],
-  },
-]
-
-export function findForingsvej(id) {
-  if (typeof id !== "string" || id.length === 0) return undefined
-  return foringsveje.find((vej) => vej.id === id)
-}
-
-/**
- * @typedef {Object} MonteringsMetode
- * @property {string} id
- * @property {string} navn
- * @property {"punkt" | "kabel"} kategori
- * @property {number} tidsFaktor
- * @property {number} ekstraMaterialePris
- */
-
 /** @type {MonteringsMetode[]} */
 export const monteringsMetoder = [
   {
@@ -224,7 +135,7 @@ export const monteringsMetoder = [
     ekstraMaterialePris: 28,
   },
   {
-    id: "indmuret",
+    id: "indmuret-rillet",
     navn: "Indmuret / rillet i væg",
     kategori: "punkt",
     tidsFaktor: 2.2,
@@ -245,7 +156,7 @@ export const monteringsMetoder = [
     ekstraMaterialePris: 6,
   },
   {
-    id: "kabelkanal",
+    id: "synlig-kabelkanal",
     navn: "I synlig kabelkanal",
     kategori: "kabel",
     tidsFaktor: 1.4,
@@ -267,27 +178,31 @@ export const monteringsMetoder = [
   },
 ]
 
-/**
- * @typedef {Object} BesvaerlighedsGrad
- * @property {string} id
- * @property {string} navn
- * @property {number} tidsFaktor
- */
-
 /** @type {BesvaerlighedsGrad[]} */
 export const besvaerlighedsGrader = [
-  { id: "let", navn: "Let / nybyg", tidsFaktor: 0.9 },
-  { id: "standard", navn: "Standard", tidsFaktor: 1.0 },
-  { id: "traengt", navn: "Trængt / ældre ejendom", tidsFaktor: 1.25 },
-  { id: "meget-besvaerligt", navn: "Meget besværligt / lav loftshøjde", tidsFaktor: 1.5 },
+  { id: "let-nybyg", navn: "Let / nybyg", faktor: 0.9 },
+  { id: "standard", navn: "Standard", faktor: 1.0 },
+  { id: "traengt-aeldre", navn: "Trængt / ældre ejendom", faktor: 1.25 },
+  { id: "meget-besvaerligt", navn: "Meget besværligt / lav loftshøjde", faktor: 1.5 },
 ]
 
+export const SERVICEVOGN_PRIS = 395
+export const SLUTKONTROL_TIMER = 0.5
+
 export function findMonteringsMetode(id) {
-  if (typeof id !== "string" || id.length === 0) return undefined
-  return monteringsMetoder.find((metode) => metode.id === id)
+  return monteringsMetoder.find((metode) => metode.id === id) ?? null
 }
 
 export function findBesvaerlighedsGrad(id) {
-  if (typeof id !== "string" || id.length === 0) return undefined
-  return besvaerlighedsGrader.find((grad) => grad.id === id)
+  return besvaerlighedsGrader.find((grad) => grad.id === id) ?? besvaerlighedsGrader[1]
+}
+
+export function monteringsMetoderForKategori(kategori) {
+  if (kategori !== "punkt" && kategori !== "kabel") return []
+  return monteringsMetoder.filter((metode) => metode.kategori === kategori)
+}
+
+export function standardMonteringsMetodeId(kategori) {
+  const metoder = monteringsMetoderForKategori(kategori)
+  return metoder[0]?.id ?? null
 }
