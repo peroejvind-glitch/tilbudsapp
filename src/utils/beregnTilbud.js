@@ -6,8 +6,7 @@ import {
 } from "../data/elKatalog.js"
 
 const MOMS_SATS = 0.25
-const SERVICEVOGN_PRIS = 395
-const SLUTKONTROL_TIMER = 0.5
+
 
 function tilTal(vaerdi) {
   if (typeof vaerdi === "number" && Number.isFinite(vaerdi)) {
