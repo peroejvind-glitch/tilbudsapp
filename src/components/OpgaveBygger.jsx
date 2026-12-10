@@ -1,4 +1,4 @@
-import { elKatalog } from "../data/elKatalog.js"
+import { besvaerlighedsGrader, elKatalog, monteringsMetoder } from "../data/elKatalog.js"
 import { beregnTilbud } from "../utils/beregnTilbud.js"
 
 const kroner = new Intl.NumberFormat("da-DK", {
@@ -36,6 +36,9 @@ export function OpgaveBygger({ tilbud, onChange }) {
           antal: 1,
           materialepris: post.materialepris,
           timer: post.timer,
+          kategori: post.kategori,
+          monteringsMetodeId:
+            monteringsMetoder.find((metode) => metode.kategori === post.kategori)?.id ?? null,
           fritekst: false,
         },
       ],
@@ -55,6 +58,8 @@ export function OpgaveBygger({ tilbud, onChange }) {
           antal: 1,
           materialepris: 0,
           timer: 0,
+          kategori: null,
+          monteringsMetodeId: null,
           fritekst: true,
         },
       ],
@@ -126,6 +131,43 @@ export function OpgaveBygger({ tilbud, onChange }) {
           <p className="mt-2 text-xs leading-relaxed text-cream/65">
             Avancen lægges kun på materialernes kostpris. Arbejdsløn er timepris ganget med timer.
           </p>
+          <label className="mt-3 block text-xs text-cream/70" htmlFor="besvaerlighed">
+            Besværlighed
+            <select
+              id="besvaerlighed"
+              className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+              value={tilbud.besvaerlighedsGradId ?? "standard"}
+              onChange={(event) => saetFelt("besvaerlighedsGradId", event.target.value)}
+            >
+              {besvaerlighedsGrader.map((grad) => (
+                <option key={grad.id} value={grad.id}>
+                  {grad.navn}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-3 grid gap-2">
+            <label className="flex items-start gap-2 text-sm text-cream/85" htmlFor="servicevogn">
+              <input
+                id="servicevogn"
+                type="checkbox"
+                className="mt-1 accent-copper"
+                checked={Boolean(tilbud.medServicevogn)}
+                onChange={(event) => saetFelt("medServicevogn", event.target.checked)}
+              />
+              Inkluder servicevogn/kørsel
+            </label>
+            <label className="flex items-start gap-2 text-sm text-cream/85" htmlFor="slutkontrol">
+              <input
+                id="slutkontrol"
+                type="checkbox"
+                className="mt-1 accent-copper"
+                checked={Boolean(tilbud.medSlutkontrol)}
+                onChange={(event) => saetFelt("medSlutkontrol", event.target.checked)}
+              />
+              Inkluder lovpligtig slutkontrol
+            </label>
+          </div>
         </section>
 
         <section className="mt-6" aria-labelledby="kunde-titel">
@@ -213,6 +255,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
             <ul className="mt-3 grid gap-3">
               {tilbud.linjer.map((linje) => {
                 const spec = resultat.specifikation.find((punkt) => punkt.id === linje.id)
+                const metoder = monteringsMetoder.filter((metode) => metode.kategori === linje.kategori)
                 return (
                   <li key={linje.id} className="rounded-lg bg-bench-raised p-3">
                     <div className="flex items-start justify-between gap-3">
@@ -285,10 +328,27 @@ export function OpgaveBygger({ tilbud, onChange }) {
                         />
                       </label>
                     </div>
+                    {metoder.length > 0 ? (
+                      <label className="mt-2 block text-xs text-cream/70" htmlFor={`montering-${linje.id}`}>
+                        Montering
+                        <select
+                          id={`montering-${linje.id}`}
+                          className="mt-1 w-full rounded-md bg-cream px-2 py-2 text-sm text-ink outline-none"
+                          value={linje.monteringsMetodeId ?? ""}
+                          onChange={(event) =>
+                            opdaterLinje(linje.id, { monteringsMetodeId: event.target.value || null })
+                          }
+                        >
+                          {metoder.map((metode) => (
+                            <option key={metode.id} value={metode.id}>
+                              {metode.navn}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
                     {spec ? (
-                      <p className="mt-2 text-xs text-cream/70">
-                        Linje ekskl. moms: {kroner.format(spec.iAlt)}
-                      </p>
+                      <p className="mt-2 text-xs text-cream/70">Linje ekskl. moms: {kroner.format(spec.iAlt)}</p>
                     ) : null}
                   </li>
                 )
