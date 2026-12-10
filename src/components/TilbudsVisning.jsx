@@ -46,8 +46,7 @@ export function TilbudsVisning({ tilbud }) {
   const kundenavn = tilbud.kundenavn.trim()
   const adresse = tilbud.adresse.trim()
   const momsProcent = Math.round(resultat.momsSats * 100)
-  const visteLinjer = [...resultat.specifikation, ...(resultat.tillaeg ?? [])]
-  const harLinjer = visteLinjer.length > 0
+  const harLinjer = resultat.specifikation.length > 0
 
   useEffect(() => {
     const forrige = document.title
@@ -111,7 +110,7 @@ export function TilbudsVisning({ tilbud }) {
 
           <ul className="spec-cards mt-6 gap-3">
             {harLinjer ? (
-              visteLinjer.map((linje) => (
+              resultat.specifikation.map((linje) => (
                 <li key={linje.id} className="border-b border-line pb-3">
                   <p className="font-semibold">{linjeTitel(linje)}</p>
                   <p className="text-sm text-muted">
@@ -168,7 +167,7 @@ export function TilbudsVisning({ tilbud }) {
             </thead>
             <tbody>
               {harLinjer ? (
-                visteLinjer.map((linje) => (
+                resultat.specifikation.map((linje) => (
                   <tr key={linje.id} className="border-b border-line align-top">
                     <th scope="row" className="py-2 pr-2 font-semibold text-ink">
                       {linjeTitel(linje)}
@@ -199,12 +198,6 @@ export function TilbudsVisning({ tilbud }) {
               <dt>Arbejdsløn</dt>
               <dd className="tabular-nums">{kroner.format(resultat.arbejdslon)}</dd>
             </div>
-            {resultat.koersel > 0 ? (
-              <div className="flex justify-between gap-6">
-                <dt>Servicevogn/kørsel</dt>
-                <dd className="tabular-nums">{kroner.format(resultat.koersel)}</dd>
-              </div>
-            ) : null}
             <div className="flex justify-between gap-6 border-t border-line pt-2">
               <dt>I alt ekskl. moms</dt>
               <dd className="tabular-nums">{kroner.format(resultat.totalEksklMoms)}</dd>
