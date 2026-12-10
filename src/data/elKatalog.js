@@ -1,7 +1,7 @@
 // Kostpris er kr. ekskl. moms pr. enhed. Timer er estimeret tidsforbrug pr. enhed.
 // Avance lægges ikke på her — den regnes i beregnTilbud.
-// En linje kan pege på en føringsvej med foringsvejId. Tidsfaktoren ganges på
-// timerne, og ekstra materialer lægges oven i kostprisen pr. linjens enhed.
+// kategori vælger monteringsmetoderne på linjen. Føringsveje eksporteres stadig,
+// men deres tidsfaktor indgår ikke i beregningen.
 
 /**
  * @typedef {Object} KatalogPost
@@ -11,7 +11,7 @@
  * @property {"stk" | "m" | "time"} enhed
  * @property {number} materialepris
  * @property {number} timer
- * @property {string} [foringsvejId]
+ * @property {"punkt" | "kabel" | "generel"} kategori
  */
 
 /**
@@ -41,6 +41,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 89,
     timer: 0.4,
+    kategori: "punkt",
   },
   {
     id: "lampeudtag",
@@ -49,6 +50,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 72,
     timer: 0.35,
+    kategori: "punkt",
   },
   {
     id: "gruppetavle",
@@ -57,6 +59,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 3180,
     timer: 5,
+    kategori: "generel",
   },
   {
     id: "fejlfinding",
@@ -65,6 +68,7 @@ export const elKatalog = [
     enhed: "time",
     materialepris: 0,
     timer: 1,
+    kategori: "generel",
   },
   {
     id: "kabeltraek",
@@ -73,7 +77,7 @@ export const elKatalog = [
     enhed: "m",
     materialepris: 22,
     timer: 0.12,
-    foringsvejId: "over-loft",
+    kategori: "kabel",
   },
   {
     id: "afbryder",
@@ -82,6 +86,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 78,
     timer: 0.3,
+    kategori: "punkt",
   },
   {
     id: "hpfi",
@@ -90,6 +95,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 890,
     timer: 1.25,
+    kategori: "generel",
   },
   {
     id: "udendoers",
@@ -98,6 +104,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 265,
     timer: 0.75,
+    kategori: "punkt",
   },
 ]
 
@@ -182,4 +189,105 @@ export const foringsveje = [
 export function findForingsvej(id) {
   if (typeof id !== "string" || id.length === 0) return undefined
   return foringsveje.find((vej) => vej.id === id)
+}
+
+/**
+ * @typedef {Object} MonteringsMetode
+ * @property {string} id
+ * @property {string} navn
+ * @property {"punkt" | "kabel"} kategori
+ * @property {number} tidsFaktor
+ * @property {number} ekstraMaterialePris
+ */
+
+/** @type {MonteringsMetode[]} */
+export const monteringsMetoder = [
+  {
+    id: "eksisterende-daase",
+    navn: "Eksisterende dåse",
+    kategori: "punkt",
+    tidsFaktor: 1.0,
+    ekstraMaterialePris: 0,
+  },
+  {
+    id: "paa-underlag",
+    navn: "På underlag (synlig)",
+    kategori: "punkt",
+    tidsFaktor: 1.2,
+    ekstraMaterialePris: 35,
+  },
+  {
+    id: "forfradaase",
+    navn: "Forfradåse (gips/plade)",
+    kategori: "punkt",
+    tidsFaktor: 1.4,
+    ekstraMaterialePris: 28,
+  },
+  {
+    id: "indmuret",
+    navn: "Indmuret / rillet i væg",
+    kategori: "punkt",
+    tidsFaktor: 2.2,
+    ekstraMaterialePris: 45,
+  },
+  {
+    id: "over-loft",
+    navn: "Over loft / let adgang",
+    kategori: "kabel",
+    tidsFaktor: 1.0,
+    ekstraMaterialePris: 4,
+  },
+  {
+    id: "fiskes-hulmur",
+    navn: "Fiskes i hulmur eller tomrør",
+    kategori: "kabel",
+    tidsFaktor: 1.5,
+    ekstraMaterialePris: 6,
+  },
+  {
+    id: "kabelkanal",
+    navn: "I synlig kabelkanal",
+    kategori: "kabel",
+    tidsFaktor: 1.4,
+    ekstraMaterialePris: 24,
+  },
+  {
+    id: "rillet-letbeton",
+    navn: "Rillet i letbeton/gasbeton",
+    kategori: "kabel",
+    tidsFaktor: 1.8,
+    ekstraMaterialePris: 16,
+  },
+  {
+    id: "rillet-mursten",
+    navn: "Rillet i mursten/beton",
+    kategori: "kabel",
+    tidsFaktor: 2.5,
+    ekstraMaterialePris: 22,
+  },
+]
+
+/**
+ * @typedef {Object} BesvaerlighedsGrad
+ * @property {string} id
+ * @property {string} navn
+ * @property {number} tidsFaktor
+ */
+
+/** @type {BesvaerlighedsGrad[]} */
+export const besvaerlighedsGrader = [
+  { id: "let", navn: "Let / nybyg", tidsFaktor: 0.9 },
+  { id: "standard", navn: "Standard", tidsFaktor: 1.0 },
+  { id: "traengt", navn: "Trængt / ældre ejendom", tidsFaktor: 1.25 },
+  { id: "meget-besvaerligt", navn: "Meget besværligt / lav loftshøjde", tidsFaktor: 1.5 },
+]
+
+export function findMonteringsMetode(id) {
+  if (typeof id !== "string" || id.length === 0) return undefined
+  return monteringsMetoder.find((metode) => metode.id === id)
+}
+
+export function findBesvaerlighedsGrad(id) {
+  if (typeof id !== "string" || id.length === 0) return undefined
+  return besvaerlighedsGrader.find((grad) => grad.id === id)
 }
