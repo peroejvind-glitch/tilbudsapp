@@ -1,5 +1,7 @@
 // Kostpris er kr. ekskl. moms pr. enhed. Timer er estimeret tidsforbrug pr. enhed.
 // Avance lægges ikke på her — den regnes i beregnTilbud.
+// kategori vælger monteringsmetoderne på linjen. Føringsveje eksporteres stadig,
+// men deres tidsfaktor indgår ikke i beregningen.
 
 /**
  * @typedef {"punkt" | "kabel" | "generel"} OpgaveKategori
@@ -74,7 +76,7 @@ export const elKatalog = [
   {
     id: "kabeltraek",
     navn: "Kabeltræk",
-    beskrivelse: "Installationskabel ved let fremkommelighed. Antal i meter",
+    beskrivelse: "Installationskabel. Antal i meter. Grundtiden gælder let fremkommelighed",
     enhed: "m",
     materialepris: 22,
     timer: 0.12,

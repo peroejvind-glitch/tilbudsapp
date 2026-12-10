@@ -6,6 +6,8 @@ import {
 } from "../data/elKatalog.js"
 
 const MOMS_SATS = 0.25
+const SERVICEVOGN_PRIS = 395
+const SLUTKONTROL_TIMER = 0.5
 
 function tilTal(vaerdi) {
   if (typeof vaerdi === "number" && Number.isFinite(vaerdi)) {
@@ -23,6 +25,11 @@ function rundoere(tal) {
   return Math.round(tal * 100 + Number.EPSILON) / 100
 }
 
+function positivFaktor(vaerdi, ellers) {
+  const tal = tilTal(vaerdi)
+  return tal > 0 ? tal : ellers
+}
+
 /**
  * Regner et el-tilbud.
  * Materialer får avance. Arbejdsløn er timer × timepris uden avance.
@@ -38,6 +45,7 @@ function rundoere(tal) {
  *     antal?: number | string,
  *     materialepris?: number | string,
  *     timer?: number | string,
+ *     monteringsMetodeId?: string | null,
  *     fritekst?: boolean,
  *     kategori?: string,
  *     monteringsMetodeId?: string | null,
@@ -133,15 +141,53 @@ export function beregnTilbud({
   }
 
   const materialer = rundoere(specifikation.reduce((sum, linje) => sum + linje.materialer, 0))
-  const arbejdslon = rundoere(specifikation.reduce((sum, linje) => sum + linje.arbejdslon, 0))
-  const totalEksklMoms = rundoere(materialer + arbejdslon)
+  const arbejdslonLinjer = specifikation.reduce((sum, linje) => sum + linje.arbejdslon, 0)
+  const slutkontrolTimer = medSlutkontrol ? SLUTKONTROL_TIMER : 0
+  const slutkontrolLon = rundoere(slutkontrolTimer * sikkerTimepris)
+  const koersel = medServicevogn ? SERVICEVOGN_PRIS : 0
+  const arbejdslon = rundoere(arbejdslonLinjer + slutkontrolLon)
+  const totalEksklMoms = rundoere(materialer + arbejdslon + koersel)
   const moms = rundoere(totalEksklMoms * MOMS_SATS)
   const totalInklMoms = rundoere(totalEksklMoms + moms)
 
+  const tillaeg = []
+  if (medServicevogn) {
+    tillaeg.push({
+      id: "servicevogn",
+      navn: "Servicevogn/kørsel",
+      beskrivelse: "",
+      enhed: "stk",
+      antal: 1,
+      materialer: 0,
+      timer: 0,
+      arbejdslon: 0,
+      iAlt: koersel,
+      fritekst: false,
+      montering: "",
+    })
+  }
+  if (medSlutkontrol) {
+    tillaeg.push({
+      id: "slutkontrol",
+      navn: "Lovpligtig slutkontrol & test",
+      beskrivelse: "",
+      enhed: "time",
+      antal: slutkontrolTimer,
+      materialer: 0,
+      timer: slutkontrolTimer,
+      arbejdslon: slutkontrolLon,
+      iAlt: slutkontrolLon,
+      fritekst: false,
+      montering: "",
+    })
+  }
+
   return {
     specifikation,
+    tillaeg,
     materialer,
     arbejdslon,
+    koersel,
     totalEksklMoms,
     moms,
     totalInklMoms,
