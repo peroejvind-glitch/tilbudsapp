@@ -1,3 +1,10 @@
+import {
+  SERVICEVOGN_PRIS,
+  SLUTKONTROL_TIMER,
+  findBesvaerlighedsGrad,
+  findMonteringsMetode,
+} from "../data/elKatalog.js"
+
 const MOMS_SATS = 0.25
 
 function tilTal(vaerdi) {
@@ -19,6 +26,7 @@ function rundoere(tal) {
 /**
  * Regner et el-tilbud.
  * Materialer får avance. Arbejdsløn er timer × timepris uden avance.
+ * Timer ganges med monteringsmetode og besværlighedsgrad.
  * Moms er 25 % af totalen ekskl. moms.
  *
  * @param {{
@@ -31,27 +39,40 @@ function rundoere(tal) {
  *     materialepris?: number | string,
  *     timer?: number | string,
  *     fritekst?: boolean,
+ *     kategori?: string,
+ *     monteringsMetodeId?: string | null,
  *   }>,
  *   timepris?: number | string,
  *   avanceProcent?: number | string,
+ *   besvaerlighedsGradId?: string,
+ *   inkluderServicevogn?: boolean,
+ *   inkluderSlutkontrol?: boolean,
  * }} [input]
  */
 export function beregnTilbud({
   linjer = [],
   timepris = 0,
   avanceProcent = 0,
+  besvaerlighedsGradId = "standard",
+  inkluderServicevogn = false,
+  inkluderSlutkontrol = false,
 } = {}) {
   const sikkerTimepris = tilTal(timepris)
   const sikkerAvance = tilTal(avanceProcent)
   const avanceFaktor = 1 + sikkerAvance / 100
   const liste = Array.isArray(linjer) ? linjer : []
+  const besvaerlighed = findBesvaerlighedsGrad(besvaerlighedsGradId)
+  const besvaerlighedsFaktor = besvaerlighed.faktor
 
   const specifikation = liste.map((linje, index) => {
     const antal = tilTal(linje?.antal)
     const timerPrEnhed = tilTal(linje?.timer)
     const materialepris = tilTal(linje?.materialepris)
-    const arbejdstimer = rundoere(antal * timerPrEnhed)
-    const materialer = rundoere(antal * materialepris * avanceFaktor)
+    const metode = findMonteringsMetode(linje?.monteringsMetodeId)
+    const tidsFaktor = metode?.tidsFaktor ?? 1
+    const ekstraMateriale = metode?.ekstraMaterialePris ?? 0
+    const arbejdstimer = rundoere(antal * timerPrEnhed * tidsFaktor * besvaerlighedsFaktor)
+    const materialer = rundoere(antal * (materialepris + ekstraMateriale) * avanceFaktor)
     const arbejdslon = rundoere(arbejdstimer * sikkerTimepris)
     const iAlt = rundoere(materialer + arbejdslon)
     const navn = typeof linje?.navn === "string" ? linje.navn.trim() : ""
@@ -67,8 +88,49 @@ export function beregnTilbud({
       arbejdslon,
       iAlt,
       fritekst: Boolean(linje?.fritekst),
+      monteringsMetodeNavn: metode?.navn ?? null,
+      kategori: typeof linje?.kategori === "string" ? linje.kategori : null,
     }
   })
+
+  if (inkluderServicevogn) {
+    const materialer = rundoere(SERVICEVOGN_PRIS)
+    specifikation.push({
+      id: "tilvalg-servicevogn",
+      navn: "Servicevogn/kørsel",
+      beskrivelse: "Fast tillæg for servicevogn og kørsel",
+      enhed: "stk",
+      antal: 1,
+      materialer,
+      timer: 0,
+      arbejdslon: 0,
+      iAlt: materialer,
+      fritekst: false,
+      monteringsMetodeNavn: null,
+      kategori: null,
+      tilvalg: true,
+    })
+  }
+
+  if (inkluderSlutkontrol) {
+    const timer = rundoere(SLUTKONTROL_TIMER)
+    const arbejdslon = rundoere(timer * sikkerTimepris)
+    specifikation.push({
+      id: "tilvalg-slutkontrol",
+      navn: "Lovpligtig slutkontrol & test",
+      beskrivelse: "Lovpligtig slutkontrol og test af installationen",
+      enhed: "stk",
+      antal: 1,
+      materialer: 0,
+      timer,
+      arbejdslon,
+      iAlt: arbejdslon,
+      fritekst: false,
+      monteringsMetodeNavn: null,
+      kategori: null,
+      tilvalg: true,
+    })
+  }
 
   const materialer = rundoere(specifikation.reduce((sum, linje) => sum + linje.materialer, 0))
   const arbejdslon = rundoere(specifikation.reduce((sum, linje) => sum + linje.arbejdslon, 0))
@@ -86,5 +148,9 @@ export function beregnTilbud({
     momsSats: MOMS_SATS,
     timepris: sikkerTimepris,
     avanceProcent: sikkerAvance,
+    besvaerlighedsGradId: besvaerlighed.id,
+    besvaerlighedsGradNavn: besvaerlighed.navn,
+    inkluderServicevogn: Boolean(inkluderServicevogn),
+    inkluderSlutkontrol: Boolean(inkluderSlutkontrol),
   }
 }

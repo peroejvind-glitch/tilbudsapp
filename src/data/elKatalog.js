@@ -2,6 +2,10 @@
 // Avance lægges ikke på her — den regnes i beregnTilbud.
 
 /**
+ * @typedef {"punkt" | "kabel" | "generel"} OpgaveKategori
+ */
+
+/**
  * @typedef {Object} KatalogPost
  * @property {string} id
  * @property {string} navn
@@ -9,6 +13,23 @@
  * @property {"stk" | "m" | "time"} enhed
  * @property {number} materialepris
  * @property {number} timer
+ * @property {OpgaveKategori} kategori
+ */
+
+/**
+ * @typedef {Object} MonteringsMetode
+ * @property {string} id
+ * @property {string} navn
+ * @property {"punkt" | "kabel"} kategori
+ * @property {number} tidsFaktor
+ * @property {number} ekstraMaterialePris
+ */
+
+/**
+ * @typedef {Object} BesvaerlighedsGrad
+ * @property {string} id
+ * @property {string} navn
+ * @property {number} faktor
  */
 
 /** @type {KatalogPost[]} */
@@ -20,6 +41,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 89,
     timer: 0.4,
+    kategori: "punkt",
   },
   {
     id: "lampeudtag",
@@ -28,14 +50,17 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 72,
     timer: 0.35,
+    kategori: "punkt",
   },
   {
     id: "gruppetavle",
     navn: "Gruppetavle",
-    beskrivelse: "Udskiftning af tavle med 12 grupper",
+    beskrivelse:
+      "Udskiftning af gruppetavle (12 grupper) inkl. transientbeskyttelse, opmærkning og slutkontrol",
     enhed: "stk",
-    materialepris: 3180,
-    timer: 5,
+    materialepris: 4200,
+    timer: 6.5,
+    kategori: "generel",
   },
   {
     id: "fejlfinding",
@@ -44,6 +69,7 @@ export const elKatalog = [
     enhed: "time",
     materialepris: 0,
     timer: 1,
+    kategori: "generel",
   },
   {
     id: "kabeltraek",
@@ -52,6 +78,7 @@ export const elKatalog = [
     enhed: "m",
     materialepris: 22,
     timer: 0.12,
+    kategori: "kabel",
   },
   {
     id: "afbryder",
@@ -60,6 +87,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 78,
     timer: 0.3,
+    kategori: "punkt",
   },
   {
     id: "hpfi",
@@ -68,6 +96,7 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 890,
     timer: 1.25,
+    kategori: "generel",
   },
   {
     id: "udendoers",
@@ -76,5 +105,102 @@ export const elKatalog = [
     enhed: "stk",
     materialepris: 265,
     timer: 0.75,
+    kategori: "punkt",
   },
 ]
+
+/** @type {MonteringsMetode[]} */
+export const monteringsMetoder = [
+  {
+    id: "eksisterende-daase",
+    navn: "Eksisterende dåse",
+    kategori: "punkt",
+    tidsFaktor: 1.0,
+    ekstraMaterialePris: 0,
+  },
+  {
+    id: "paa-underlag",
+    navn: "På underlag (synlig)",
+    kategori: "punkt",
+    tidsFaktor: 1.2,
+    ekstraMaterialePris: 35,
+  },
+  {
+    id: "forfradaase",
+    navn: "Forfradåse (gips/plade)",
+    kategori: "punkt",
+    tidsFaktor: 1.4,
+    ekstraMaterialePris: 28,
+  },
+  {
+    id: "indmuret-rillet",
+    navn: "Indmuret / rillet i væg",
+    kategori: "punkt",
+    tidsFaktor: 2.2,
+    ekstraMaterialePris: 45,
+  },
+  {
+    id: "over-loft",
+    navn: "Over loft / let adgang",
+    kategori: "kabel",
+    tidsFaktor: 1.0,
+    ekstraMaterialePris: 4,
+  },
+  {
+    id: "fiskes-hulmur",
+    navn: "Fiskes i hulmur eller tomrør",
+    kategori: "kabel",
+    tidsFaktor: 1.5,
+    ekstraMaterialePris: 6,
+  },
+  {
+    id: "synlig-kabelkanal",
+    navn: "I synlig kabelkanal",
+    kategori: "kabel",
+    tidsFaktor: 1.4,
+    ekstraMaterialePris: 24,
+  },
+  {
+    id: "rillet-letbeton",
+    navn: "Rillet i letbeton/gasbeton",
+    kategori: "kabel",
+    tidsFaktor: 1.8,
+    ekstraMaterialePris: 16,
+  },
+  {
+    id: "rillet-mursten",
+    navn: "Rillet i mursten/beton",
+    kategori: "kabel",
+    tidsFaktor: 2.5,
+    ekstraMaterialePris: 22,
+  },
+]
+
+/** @type {BesvaerlighedsGrad[]} */
+export const besvaerlighedsGrader = [
+  { id: "let-nybyg", navn: "Let / nybyg", faktor: 0.9 },
+  { id: "standard", navn: "Standard", faktor: 1.0 },
+  { id: "traengt-aeldre", navn: "Trængt / ældre ejendom", faktor: 1.25 },
+  { id: "meget-besvaerligt", navn: "Meget besværligt / lav loftshøjde", faktor: 1.5 },
+]
+
+export const SERVICEVOGN_PRIS = 395
+export const SLUTKONTROL_TIMER = 0.5
+
+export function findMonteringsMetode(id) {
+  return monteringsMetoder.find((metode) => metode.id === id) ?? null
+}
+
+export function findBesvaerlighedsGrad(id) {
+  return besvaerlighedsGrader.find((grad) => grad.id === id) ?? besvaerlighedsGrader[1]
+}
+
+export function monteringsMetoderForKategori(kategori) {
+  if (kategori !== "punkt" && kategori !== "kabel") return []
+  return monteringsMetoder.filter((metode) => metode.kategori === kategori)
+}
+
+export function standardMonteringsMetodeId(kategori) {
+  const metoder = monteringsMetoderForKategori(kategori)
+  return metoder[0]?.id ?? null
+}
