@@ -87,11 +87,13 @@ export async function sletSagISky(id) {
 }
 
 /**
- * Send lydoptagelse til Workers AI (Whisper + opsummering).
+ * Send en lydbid til Whisper (dansk tale-til-tekst).
  * @param {Blob} audioBlob
- * @param {string} [filnavn]
+ * @param {{ filnavn?: string, kunTekst?: boolean }} [opts]
  */
-export async function transskriberLyd(audioBlob, filnavn = "gennemgang.webm") {
+export async function transskriberLyd(audioBlob, opts = {}) {
+  const filnavn = typeof opts === "string" ? opts : opts.filnavn || "gennemgang.webm"
+  const kunTekst = typeof opts === "string" ? false : opts.kunTekst !== false
   const pin = laesAppPin()
   const form = new FormData()
   const type = audioBlob?.type || "audio/webm"
@@ -99,13 +101,27 @@ export async function transskriberLyd(audioBlob, filnavn = "gennemgang.webm") {
   const navn = filnavn.includes(".") ? filnavn : `${filnavn}.${endelse}`
   form.append("audio", audioBlob, navn)
 
-  const response = await fetch("/api/transskriber", {
+  const qs = kunTekst ? "?kunTekst=true" : ""
+  const response = await fetch(`/api/transskriber${qs}`, {
     method: "POST",
     headers: {
       ...(pin ? { "x-app-pin": pin } : {}),
       // Lad browseren sætte multipart boundary — undgå Content-Type: application/json
     },
     body: form,
+  })
+  return parseSvar(response)
+}
+
+/**
+ * AI-opsummering af samlet transskription (lange gennemgange).
+ * @param {string} tekst
+ */
+export async function opsummerLog(tekst) {
+  const response = await fetch("/api/opsummer-log", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ tekst }),
   })
   return parseSvar(response)
 }
