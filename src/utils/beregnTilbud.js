@@ -4,6 +4,7 @@ import {
   SLUTKONTROL_TIMER,
   findBesvaerlighedsGrad,
   findMonteringsMetode,
+  genererPakkeliste,
   rundgangTjekliste,
 } from "../data/elKatalog.js"
 
@@ -308,6 +309,8 @@ export function beregnTilbud({
       arbejdslon: 0,
       iAlt: 0,
       fritekst: Boolean(linje?.fritekst),
+      katalogId: typeof linje?.katalogId === "string" ? linje.katalogId : null,
+      monteringsMetodeId: metode?.id ?? null,
       monteringsMetodeNavn: metode?.navn ?? null,
       tilhoerendeMaterialeNavn: metode?.tilhoerendeMateriale?.navn ?? null,
       kategori: typeof linje?.kategori === "string" ? linje.kategori : null,
@@ -467,12 +470,19 @@ export function beregnTilbud({
   const manueltNote =
     typeof manueltTidstillægNote === "string" ? manueltTidstillægNote.trim() : ""
 
+  const pakkeliste = genererPakkeliste({
+    linjer: liste,
+    rundgangIds: rundgangAfkrydset,
+    inkluderSlutkontrol,
+  })
+
   return {
     specifikation,
     materialer,
     materialeKostpris,
     samletMaterialeKostpris,
     indkoebsListe,
+    pakkeliste,
     arbejdslon,
     subtotalEksklMoms,
     rabatProcent: sikkerRabat,

@@ -244,6 +244,7 @@ export default function App() {
     rundgangsNoter: "",
     manueltTidstillægProcent: 0,
     manueltTidstillægNote: "",
+    pakkelisteAfkrydset: [],
     projektBilleder: [],
     besvaerlighedsGradId: "standard",
     inkluderServicevogn: false,
@@ -323,7 +324,7 @@ export default function App() {
       {fase === "dokument" ? (
         <div className="fase-paneler grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,440px)_1fr] lg:items-start">
           <ProjektdokumentPanel tilbud={tilbud} onChange={setTilbud} />
-          <ProjektdokumentVisning tilbud={tilbud} />
+          <ProjektdokumentVisning tilbud={tilbud} onChange={setTilbud} />
         </div>
       ) : null}
 
