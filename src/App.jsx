@@ -6,6 +6,7 @@ import {
 } from "./components/Projektdokument.jsx"
 import { RundgangTjekliste } from "./components/RundgangTjekliste.jsx"
 import { SagsBjaelke } from "./components/SagsBjaelke.jsx"
+import { SagsLogbog } from "./components/SagsLogbog.jsx"
 import { TavleDokumentation } from "./components/TavleDokumentation.jsx"
 import { TilbudsVisning } from "./components/TilbudsVisning.jsx"
 import { beregnTilbud } from "./utils/beregnTilbud.js"
@@ -15,7 +16,9 @@ import {
   foreslaaSagsnavn,
   gemAktivSagLokalt,
   laesAktivSag,
+  normaliserTeknikerLog,
   skrivTavleTilLocal,
+  tomTeknikerLog,
   tomTilbud,
 } from "./utils/sagState.js"
 
@@ -246,6 +249,7 @@ function initialState() {
     return {
       fase: gemt.fase || "projektering",
       tilbud: { ...tomTilbud(), ...gemt.tilbud },
+      teknikerLog: normaliserTeknikerLog(gemt.teknikerLog),
       sagId: gemt.sagId || null,
       sagsnavn: gemt.sagsnavn || foreslaaSagsnavn(gemt.tilbud),
       skySnapshot: gemt.skySnapshot || null,
@@ -255,6 +259,7 @@ function initialState() {
   return {
     fase: "projektering",
     tilbud: tomTilbud(),
+    teknikerLog: tomTeknikerLog(),
     sagId: null,
     sagsnavn: "",
     skySnapshot: null,
@@ -266,6 +271,7 @@ export default function App() {
   const start = useMemo(() => initialState(), [])
   const [fase, setFase] = useState(start.fase)
   const [tilbud, setTilbud] = useState(start.tilbud)
+  const [teknikerLog, setTeknikerLog] = useState(start.teknikerLog)
   const [sagId, setSagId] = useState(start.sagId)
   const [sagsnavn, setSagsnavn] = useState(start.sagsnavn)
   const [skySnapshot, setSkySnapshot] = useState(start.skySnapshot)
@@ -278,8 +284,9 @@ export default function App() {
       tilbud,
       fase,
       sagsnavn: foreslaaSagsnavn(tilbud, sagsnavn),
+      teknikerLog,
     })
-  }, [tilbud, fase, sagsnavn])
+  }, [tilbud, fase, sagsnavn, teknikerLog])
 
   const skyGemt = Boolean(skySnapshot && skySnapshot === aktivFingerprint)
 
@@ -289,11 +296,12 @@ export default function App() {
       version: 1,
       tilbud,
       fase,
+      teknikerLog,
       sagId,
       sagsnavn: foreslaaSagsnavn(tilbud, sagsnavn),
       skySnapshot,
     })
-  }, [tilbud, fase, sagId, sagsnavn, skySnapshot])
+  }, [tilbud, fase, teknikerLog, sagId, sagsnavn, skySnapshot])
 
   async function haandterGemSag() {
     setGemmer(true)
@@ -305,6 +313,7 @@ export default function App() {
         sagsnavn,
         tilbud,
         fase,
+        teknikerLog,
       })
       await gemSagTilSky(payload)
       setSagId(id)
@@ -313,6 +322,7 @@ export default function App() {
         tilbud,
         fase,
         sagsnavn: payload.navn,
+        teknikerLog,
       })
       setSkySnapshot(fingerprint)
       setStatusTekst(`Gemt i skyen ${new Date().toLocaleTimeString("da-DK")}`)
@@ -327,9 +337,11 @@ export default function App() {
     const data = sag.data && typeof sag.data === "object" ? sag.data : {}
     const naesteTilbud = { ...tomTilbud(), ...(data.tilbud || {}) }
     const naesteFase = data.fase || "projektering"
+    const naesteLog = normaliserTeknikerLog(data.teknikerLog)
     const naesteNavn = sag.navn || data.sagsnavn || foreslaaSagsnavn(naesteTilbud)
     skrivTavleTilLocal(data.tavle ?? null)
     setTilbud(naesteTilbud)
+    setTeknikerLog(naesteLog)
     setFase(naesteFase)
     setSagId(sag.id)
     setSagsnavn(naesteNavn)
@@ -338,6 +350,7 @@ export default function App() {
       tilbud: naesteTilbud,
       fase: naesteFase,
       sagsnavn: naesteNavn,
+      teknikerLog: naesteLog,
     })
     setSkySnapshot(fingerprint)
     setStatusTekst("Indlæst fra skyen")
@@ -346,6 +359,7 @@ export default function App() {
   function haandterNySag() {
     skrivTavleTilLocal(null)
     setTilbud(tomTilbud())
+    setTeknikerLog(tomTeknikerLog())
     setFase("projektering")
     setSagId(null)
     setSagsnavn("")
@@ -371,8 +385,13 @@ export default function App() {
       under: "Kabellog & skema",
     },
     {
+      id: "sagslog",
+      titel: "4. Sagslog & Tekniker",
+      under: "Status, lyd & tjek",
+    },
+    {
       id: "salg",
-      titel: "4. Salgsfase",
+      titel: "5. Salgsfase",
       under: "Tilbud & rabat",
     },
   ]
@@ -451,6 +470,12 @@ export default function App() {
               .filter(Boolean)
               .join(" — ")}
           />
+        </div>
+      ) : null}
+
+      {fase === "sagslog" ? (
+        <div className="fase-paneler flex min-h-0 flex-1 flex-col">
+          <SagsLogbog teknikerLog={teknikerLog} onChange={setTeknikerLog} />
         </div>
       ) : null}
 

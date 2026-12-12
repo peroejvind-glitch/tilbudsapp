@@ -12,6 +12,10 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
+  // Workers AI (env.AI) til tale-til-tekst og sagslog-opsummering.
+  "ai": {
+    "binding": "AI"
+  },
   // D1-binding (env.DB). Udfyld database_id, eller opret bindingen i
   // Workers → Settings → Bindings. Strukturen gør appen synlig som Worker med assets.
   // "d1_databases": [

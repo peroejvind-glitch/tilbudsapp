@@ -6,6 +6,10 @@ import {
   laesAppPin,
   sletSagISky,
 } from "../utils/sagerApi.js"
+import {
+  sagsstatusLabel,
+  sagsstatusToneKlasser,
+} from "../utils/teknikerLog.js"
 
 const kroner = new Intl.NumberFormat("da-DK", {
   style: "currency",
@@ -256,7 +260,16 @@ export function SagsBjaelke({
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-white">{sag.navn}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-white">{sag.navn}</p>
+                        {sag.sagsstatus ? (
+                          <span
+                            className={`inline-flex shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${sagsstatusToneKlasser(sag.sagsstatus)}`}
+                          >
+                            {sagsstatusLabel(sag.sagsstatus)}
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="text-xs text-slate-400 tabular-nums">
                         {sag.opdateret_at
                           ? datoTekst.format(new Date(sag.opdateret_at))
