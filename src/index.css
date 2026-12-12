@@ -109,12 +109,19 @@ input::placeholder {
     display: none !important;
   }
 
+  .quote-panel,
+  .quote-panel.bg-desk {
+    background: white !important;
+  }
+
   .sheet {
     box-shadow: none !important;
     margin: 0 !important;
     max-width: none !important;
     border-radius: 0 !important;
+    border: none !important;
     padding: 0 !important;
+    background: white !important;
   }
 
   .spec-cards {
@@ -132,5 +139,15 @@ input::placeholder {
   .spec-table td {
     padding: 4px 3px !important;
     white-space: normal !important;
+  }
+
+  .break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .sheet img {
+    max-width: 100% !important;
+    height: auto !important;
   }
 }
