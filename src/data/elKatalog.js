@@ -190,12 +190,165 @@ export const besvaerlighedsGrader = [
 export const SERVICEVOGN_PRIS = 395
 export const SLUTKONTROL_TIMER = 0.5
 
+/**
+ * @typedef {Object} RundgangTjekpunkt
+ * @property {string} id
+ * @property {string} tekst
+ * @property {string} kategori
+ * @property {string} [foreslaaetBesvaerlighed]
+ * @property {{ inkluderServicevogn?: boolean, inkluderSlutkontrol?: boolean }} [autoTilvalg]
+ */
+
+/** @type {RundgangTjekpunkt[]} */
+export const rundgangTjekliste = [
+  {
+    id: "baerende-beton",
+    tekst: "Bærende betonvægge / jernbeton (kræver diamantskæring)",
+    kategori: "Bygning & Vægge",
+    foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+  {
+    id: "gips-lette-vaegge",
+    tekst: "Gipsvægge / lette skillevægge",
+    kategori: "Bygning & Vægge",
+    foreslaaetBesvaerlighed: "let-nybyg",
+  },
+  {
+    id: "mursten-letbeton",
+    tekst: "Mursten eller letbeton (rillearbejde nødvendigt)",
+    kategori: "Bygning & Vægge",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "lav-loftshoejde",
+    tekst: "Lav loftshøjde / svært tilgængeligt loft",
+    kategori: "Bygning & Vægge",
+    foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+  {
+    id: "fredet-bevaringsvaerdig",
+    tekst: "Fredet eller bevaringsværdig bygning (begrænset indgreb)",
+    kategori: "Bygning & Vægge",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "gammel-stofledning",
+    tekst: "Gammel stofledning / uoverskuelig nul",
+    kategori: "Tavle & Føringsveje",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "nye-grupper-tavle",
+    tekst: "Nye grupper / udvidelse af tavle",
+    kategori: "Tavle & Føringsveje",
+    autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "trange-foeringsveje",
+    tekst: "Trange føringsveje / fyldte rør",
+    kategori: "Tavle & Føringsveje",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "rille-i-beton",
+    tekst: "Skal rilles i beton eller hårdt underlag",
+    kategori: "Tavle & Føringsveje",
+    foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+  {
+    id: "tomroer-tilgaengelige",
+    tekst: "Eksisterende tomrør tilgængelige",
+    kategori: "Tavle & Føringsveje",
+    foreslaaetBesvaerlighed: "let-nybyg",
+  },
+  {
+    id: "uoverskuelig-tavle",
+    tekst: "Uoverskuelig / umærket eksisterende tavle",
+    kategori: "Tavle & Føringsveje",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+    autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "taet-by-parkering",
+    tekst: "Tæt by / begrænset parkering",
+    kategori: "Adgang & Logistik",
+    autoTilvalg: { inkluderServicevogn: true },
+  },
+  {
+    id: "ingen-elevator",
+    tekst: "Ingen elevator / mange etager med materialer",
+    kategori: "Adgang & Logistik",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "begraenset-arbejdstid",
+    tekst: "Begrænset arbejdstid (beboere hjemme / støjregler)",
+    kategori: "Adgang & Logistik",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "snaever-opgang",
+    tekst: "Adgang via bagtrappe / snæver opgang",
+    kategori: "Adgang & Logistik",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "kaelder-eller-loft",
+    tekst: "Arbejde i kælder, loft eller krybekælder",
+    kategori: "Adgang & Logistik",
+    foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+]
+
 export function findMonteringsMetode(id) {
   return monteringsMetoder.find((metode) => metode.id === id) ?? null
 }
 
 export function findBesvaerlighedsGrad(id) {
-  return besvaerlighedsGrader.find((grad) => grad.id === id) ?? besvaerlighedsGrader[1]
+  return (
+    besvaerlighedsGrader.find((grad) => grad.id === id) ??
+    besvaerlighedsGrader.find((grad) => grad.id === "standard") ??
+    besvaerlighedsGrader[0]
+  )
+}
+
+/**
+ * Anbefaler den højeste besværlighedsgrad blandt afkrydsede tjekpunkter.
+ * @param {string[]} afkrydsedeIds
+ */
+export function anbefalBesvaerlighedFraRundgang(afkrydsedeIds) {
+  const ids = Array.isArray(afkrydsedeIds) ? afkrydsedeIds : []
+  let anbefalet = findBesvaerlighedsGrad("standard")
+
+  for (const id of ids) {
+    const punkt = rundgangTjekliste.find((post) => post.id === id)
+    if (!punkt?.foreslaaetBesvaerlighed) continue
+    const grad = findBesvaerlighedsGrad(punkt.foreslaaetBesvaerlighed)
+    if (grad.faktor > anbefalet.faktor) {
+      anbefalet = grad
+    }
+  }
+
+  return anbefalet
+}
+
+/**
+ * Samler auto-tilvalg fra afkrydsede tjekpunkter.
+ * @param {string[]} afkrydsedeIds
+ */
+export function autoTilvalgFraRundgang(afkrydsedeIds) {
+  const ids = Array.isArray(afkrydsedeIds) ? afkrydsedeIds : []
+  /** @type {{ inkluderServicevogn?: boolean, inkluderSlutkontrol?: boolean }} */
+  const tilvalg = {}
+
+  for (const id of ids) {
+    const punkt = rundgangTjekliste.find((post) => post.id === id)
+    if (!punkt?.autoTilvalg) continue
+    if (punkt.autoTilvalg.inkluderServicevogn) tilvalg.inkluderServicevogn = true
+    if (punkt.autoTilvalg.inkluderSlutkontrol) tilvalg.inkluderSlutkontrol = true
+  }
+
+  return tilvalg
 }
 
 export function monteringsMetoderForKategori(kategori) {
