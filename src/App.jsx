@@ -1,13 +1,23 @@
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { OpgaveBygger, PrisHovedtal } from "./components/OpgaveBygger.jsx"
 import {
   ProjektdokumentPanel,
   ProjektdokumentVisning,
 } from "./components/Projektdokument.jsx"
 import { RundgangTjekliste } from "./components/RundgangTjekliste.jsx"
+import { SagsBjaelke } from "./components/SagsBjaelke.jsx"
 import { TavleDokumentation } from "./components/TavleDokumentation.jsx"
 import { TilbudsVisning } from "./components/TilbudsVisning.jsx"
 import { beregnTilbud } from "./utils/beregnTilbud.js"
+import { gemSagTilSky, nySagId } from "./utils/sagerApi.js"
+import {
+  bygSagPayload,
+  foreslaaSagsnavn,
+  gemAktivSagLokalt,
+  laesAktivSag,
+  skrivTavleTilLocal,
+  tomTilbud,
+} from "./utils/sagState.js"
 
 const kroner = new Intl.NumberFormat("da-DK", {
   style: "currency",
@@ -230,26 +240,119 @@ function Overblikskort({ tilbud }) {
   )
 }
 
+function initialState() {
+  const gemt = laesAktivSag()
+  if (gemt?.tilbud && typeof gemt.tilbud === "object") {
+    return {
+      fase: gemt.fase || "projektering",
+      tilbud: { ...tomTilbud(), ...gemt.tilbud },
+      sagId: gemt.sagId || null,
+      sagsnavn: gemt.sagsnavn || foreslaaSagsnavn(gemt.tilbud),
+      skySnapshot: gemt.skySnapshot || null,
+      statusTekst: gemt.sagId ? "Genindlæst lokalt" : "",
+    }
+  }
+  return {
+    fase: "projektering",
+    tilbud: tomTilbud(),
+    sagId: null,
+    sagsnavn: "",
+    skySnapshot: null,
+    statusTekst: "",
+  }
+}
+
 export default function App() {
-  const [fase, setFase] = useState("projektering")
-  const [tilbud, setTilbud] = useState({
-    timepris: 695,
-    avanceProcent: 25,
-    rabatProcent: 0,
-    visCaPris: false,
-    kundenavn: "",
-    adresse: "",
-    linjer: [],
-    rundgangAfkrydset: [],
-    rundgangsNoter: "",
-    manueltTidstillægProcent: 0,
-    manueltTidstillægNote: "",
-    pakkelisteAfkrydset: [],
-    projektBilleder: [],
-    besvaerlighedsGradId: "standard",
-    inkluderServicevogn: false,
-    inkluderSlutkontrol: false,
-  })
+  const start = useMemo(() => initialState(), [])
+  const [fase, setFase] = useState(start.fase)
+  const [tilbud, setTilbud] = useState(start.tilbud)
+  const [sagId, setSagId] = useState(start.sagId)
+  const [sagsnavn, setSagsnavn] = useState(start.sagsnavn)
+  const [skySnapshot, setSkySnapshot] = useState(start.skySnapshot)
+  const [statusTekst, setStatusTekst] = useState(start.statusTekst)
+  const [gemmer, setGemmer] = useState(false)
+  const [tavleRemountKey, setTavleRemountKey] = useState(0)
+
+  const aktivFingerprint = useMemo(() => {
+    return JSON.stringify({
+      tilbud,
+      fase,
+      sagsnavn: foreslaaSagsnavn(tilbud, sagsnavn),
+    })
+  }, [tilbud, fase, sagsnavn])
+
+  const skyGemt = Boolean(skySnapshot && skySnapshot === aktivFingerprint)
+
+  // Løbende lokal backup — aktivt arbejde mistes ikke ved reload
+  useEffect(() => {
+    gemAktivSagLokalt({
+      version: 1,
+      tilbud,
+      fase,
+      sagId,
+      sagsnavn: foreslaaSagsnavn(tilbud, sagsnavn),
+      skySnapshot,
+    })
+  }, [tilbud, fase, sagId, sagsnavn, skySnapshot])
+
+  async function haandterGemSag() {
+    setGemmer(true)
+    setStatusTekst("Gemmer…")
+    try {
+      const id = sagId || nySagId()
+      const payload = bygSagPayload({
+        id,
+        sagsnavn,
+        tilbud,
+        fase,
+      })
+      await gemSagTilSky(payload)
+      setSagId(id)
+      setSagsnavn(payload.navn)
+      const fingerprint = JSON.stringify({
+        tilbud,
+        fase,
+        sagsnavn: payload.navn,
+      })
+      setSkySnapshot(fingerprint)
+      setStatusTekst(`Gemt i skyen ${new Date().toLocaleTimeString("da-DK")}`)
+    } catch (err) {
+      setStatusTekst(err?.message || "Kunne ikke gemme i skyen")
+    } finally {
+      setGemmer(false)
+    }
+  }
+
+  function haandterHentSag(sag) {
+    const data = sag.data && typeof sag.data === "object" ? sag.data : {}
+    const naesteTilbud = { ...tomTilbud(), ...(data.tilbud || {}) }
+    const naesteFase = data.fase || "projektering"
+    const naesteNavn = sag.navn || data.sagsnavn || foreslaaSagsnavn(naesteTilbud)
+    skrivTavleTilLocal(data.tavle ?? null)
+    setTilbud(naesteTilbud)
+    setFase(naesteFase)
+    setSagId(sag.id)
+    setSagsnavn(naesteNavn)
+    setTavleRemountKey((n) => n + 1)
+    const fingerprint = JSON.stringify({
+      tilbud: naesteTilbud,
+      fase: naesteFase,
+      sagsnavn: naesteNavn,
+    })
+    setSkySnapshot(fingerprint)
+    setStatusTekst("Indlæst fra skyen")
+  }
+
+  function haandterNySag() {
+    skrivTavleTilLocal(null)
+    setTilbud(tomTilbud())
+    setFase("projektering")
+    setSagId(null)
+    setSagsnavn("")
+    setSkySnapshot(null)
+    setTavleRemountKey((n) => n + 1)
+    setStatusTekst("Ny blank sag")
+  }
 
   const faseKnapper = [
     {
@@ -311,6 +414,17 @@ export default function App() {
         </div>
       </header>
 
+      <SagsBjaelke
+        sagsnavn={sagsnavn}
+        onSagsnavnChange={setSagsnavn}
+        skyGemt={skyGemt}
+        statusTekst={statusTekst}
+        gemmer={gemmer}
+        onGem={haandterGemSag}
+        onHent={haandterHentSag}
+        onNySag={haandterNySag}
+      />
+
       {fase === "projektering" ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <Overblikskort tilbud={tilbud} />
@@ -331,6 +445,7 @@ export default function App() {
       {fase === "tavle" ? (
         <div className="fase-paneler flex min-h-0 flex-1 flex-col">
           <TavleDokumentation
+            key={tavleRemountKey}
             kundeAdresseForudfyld={[tilbud.kundenavn, tilbud.adresse]
               .map((v) => (typeof v === "string" ? v.trim() : ""))
               .filter(Boolean)

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 
-const STORAGE_KEY = "eltilbud-tavle-v1"
+import { TAVLE_STORAGE_KEY } from "../utils/sagState.js"
+
+const STORAGE_KEY = TAVLE_STORAGE_KEY
+export { TAVLE_STORAGE_KEY }
 
 const OPGAVETYPER = [
   { id: "enkelt_gruppe", label: "Tilføjelse af enkelt gruppe" },
