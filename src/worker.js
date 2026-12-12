@@ -303,27 +303,120 @@ function normaliserAiSvar(parsed, fallbackTekst) {
   }
 }
 
-const SAGSLOG_SYSTEM_PROMPT = `Du er en dansk el-serviceteknikers assistent. Du får en rå tale-til-tekst-transskription af en kundegennemgang på stedet.
+const SAGSLOG_SYSTEM_PROMPT = `Du er en dansk el-serviceteknikers assistent. Du får en rå tale-til-tekst-transskription af en (evt. lang) kundegennemgang på stedet.
 
 Returnér KUN gyldigt JSON (ingen markdown, ingen forklaringer) med præcis denne struktur:
 {
-  "opsummering": "Kort, præcis sagslog af hvad der blev gennemgået og aftalt.",
+  "opsummering": "Præcis sagslog af hvad der blev gennemgået og aftalt. Dæk hele gennemgangen — også lange optagelser.",
   "aftaltePunkter": ["Konkrete arbejdsopgaver eller ekstraaftaler nævnt på optagelsen"],
   "huskeliste": ["Materialer, værktøj eller opmærksomhedspunkter nævnt på optagelsen"]
 }
 
+El-faglig ordliste (stav og forstå korrekt):
+korrespondance, forfradåse, tændledning, gruppetavle, tavle, RCD, HPFI, PE, jordforbindelse, blænddæksel, kapsling, afbryder, udtag, installationskabel, DK-stik, N-leder, fase, kortslutningsstrøm, isolationstest, R_iso, Z_s, I_k.
+
 Regler:
 - Skriv på dansk.
 - Vær konkret og teknisk korrekt ift. el-arbejde.
+- Brug fagudtrykkene ovenfor, når de fremgår (også hvis Whisper har stavet dem forkert).
 - Opfind ikke punkter der ikke fremgår af teksten.
-- Tomme arrays er tilladt hvis intet relevant er nævnt.`
+- Tomme arrays er tilladt hvis intet relevant er nævnt.
+- Afkort ikke midt i aftaler — opsummeringen skal dække hele teksten.`
 
 /**
- * POST /api/transskriber — lyd → Whisper (dansk) → Llama-opsummering som JSON.
- * Body: multipart/form-data med felt "audio" (audio/webm eller audio/mp4),
- * eller rå audio-body med Content-Type audio/*.
+ * Læs lydbytes fra multipart eller raw audio body.
+ * @returns {Promise<{ ok: true, audioBytes: Uint8Array } | { ok: false, response: Response }>}
  */
-async function transskriber(request, env) {
+async function laesAudioBody(request) {
+  let audioBytes
+  let contentType = (request.headers.get("content-type") || "").toLowerCase()
+
+  try {
+    if (contentType.includes("multipart/form-data")) {
+      const form = await request.formData()
+      const fil = form.get("audio") ?? form.get("file") ?? form.get("lyd")
+      if (!fil || typeof fil.arrayBuffer !== "function") {
+        return {
+          ok: false,
+          response: json(
+            {
+              fejl:
+                "Manglende lydfil. Send multipart-feltet «audio» (audio/webm eller audio/mp4).",
+            },
+            400,
+          ),
+        }
+      }
+      const type = (fil.type || "").toLowerCase()
+      if (type && !type.startsWith("audio/") && type !== "application/octet-stream") {
+        return {
+          ok: false,
+          response: json(
+            { fejl: `Ugyldig filtype: ${type}. Forventer audio/webm eller audio/mp4.` },
+            400,
+          ),
+        }
+      }
+      const buffer = await fil.arrayBuffer()
+      audioBytes = new Uint8Array(buffer)
+    } else if (contentType.startsWith("audio/") || contentType === "application/octet-stream") {
+      const buffer = await request.arrayBuffer()
+      audioBytes = new Uint8Array(buffer)
+    } else {
+      return {
+        ok: false,
+        response: json(
+          {
+            fejl:
+              "Forventer multipart/form-data med feltet «audio», eller raw audio/webm / audio/mp4 body.",
+          },
+          400,
+        ),
+      }
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      response: json({ fejl: `Kunne ikke læse lydfil: ${err?.message || "ukendt fejl"}` }, 400),
+    }
+  }
+
+  if (!audioBytes || audioBytes.byteLength < 64) {
+    return { ok: false, response: json({ fejl: "Lydfilen er tom eller for kort." }, 400) }
+  }
+
+  // ~25 MB pr. bid — frontend sender typisk ~25 s bidder
+  if (audioBytes.byteLength > 25 * 1024 * 1024) {
+    return { ok: false, response: json({ fejl: "Lydfilen er for stor (max 25 MB pr. bid)." }, 413) }
+  }
+
+  return { ok: true, audioBytes }
+}
+
+async function koerWhisper(env, audioBytes) {
+  let whisperResultat
+  try {
+    const base64 = uint8ToBase64(audioBytes)
+    whisperResultat = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+      audio: base64,
+      language: "da",
+      task: "transcribe",
+    })
+  } catch {
+    whisperResultat = await env.AI.run("@cf/openai/whisper", {
+      audio: [...audioBytes],
+    })
+  }
+  return udtraekTekstFraWhisper(whisperResultat)
+}
+
+/**
+ * POST /api/transskriber — ren Whisper tale-til-tekst (dansk).
+ * Query: ?kunTekst=true (anbefalet til 25s-bidder; springer altid LLM over).
+ * Body: multipart/form-data med felt "audio", eller raw audio/*.
+ * Returnerer { raaTekst }. Ved manglende kunTekst (ældre klienter) køres også opsummering.
+ */
+async function transskriber(request, env, url) {
   const pin = checkPin(request, env)
   if (!pin.ok) return pin.response
   const aiCheck = requireAi(env)
@@ -333,68 +426,16 @@ async function transskriber(request, env) {
     return json({ fejl: "Metode ikke tilladt" }, 405)
   }
 
-  let audioBytes
-  let contentType = (request.headers.get("content-type") || "").toLowerCase()
+  const kunTekst =
+    url.searchParams.get("kunTekst") === "true" ||
+    url.searchParams.get("kunTekst") === "1"
 
-  try {
-    if (contentType.includes("multipart/form-data")) {
-      const form = await request.formData()
-      const fil = form.get("audio") ?? form.get("file") ?? form.get("lyd")
-      if (!fil || typeof fil.arrayBuffer !== "function") {
-        return json(
-          { fejl: "Manglende lydfil. Send multipart-feltet «audio» (audio/webm eller audio/mp4)." },
-          400,
-        )
-      }
-      const type = (fil.type || "").toLowerCase()
-      if (type && !type.startsWith("audio/") && type !== "application/octet-stream") {
-        return json({ fejl: `Ugyldig filtype: ${type}. Forventer audio/webm eller audio/mp4.` }, 400)
-      }
-      const buffer = await fil.arrayBuffer()
-      audioBytes = new Uint8Array(buffer)
-      contentType = type || "audio/webm"
-    } else if (contentType.startsWith("audio/") || contentType === "application/octet-stream") {
-      const buffer = await request.arrayBuffer()
-      audioBytes = new Uint8Array(buffer)
-    } else {
-      return json(
-        {
-          fejl:
-            "Forventer multipart/form-data med feltet «audio», eller raw audio/webm / audio/mp4 body.",
-        },
-        400,
-      )
-    }
-  } catch (err) {
-    return json({ fejl: `Kunne ikke læse lydfil: ${err?.message || "ukendt fejl"}` }, 400)
-  }
-
-  if (!audioBytes || audioBytes.byteLength < 64) {
-    return json({ fejl: "Lydfilen er tom eller for kort." }, 400)
-  }
-
-  // Max ~25 MB for Workers AI payload sanity
-  if (audioBytes.byteLength > 25 * 1024 * 1024) {
-    return json({ fejl: "Lydfilen er for stor (max 25 MB)." }, 413)
-  }
+  const lyd = await laesAudioBody(request)
+  if (!lyd.ok) return lyd.response
 
   let raaTekst = ""
   try {
-    // whisper-large-v3-turbo: base64 audio; fallback til klassisk whisper med byte-array
-    let whisperResultat
-    try {
-      const base64 = uint8ToBase64(audioBytes)
-      whisperResultat = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
-        audio: base64,
-        language: "da",
-        task: "transcribe",
-      })
-    } catch {
-      whisperResultat = await env.AI.run("@cf/openai/whisper", {
-        audio: [...audioBytes],
-      })
-    }
-    raaTekst = udtraekTekstFraWhisper(whisperResultat)
+    raaTekst = await koerWhisper(env, lyd.audioBytes)
   } catch (err) {
     return json(
       { fejl: `Tale-til-tekst fejlede: ${err?.message || "ukendt Workers AI-fejl"}` },
@@ -402,6 +443,11 @@ async function transskriber(request, env) {
     )
   }
 
+  if (kunTekst) {
+    return json({ raaTekst: raaTekst || "" })
+  }
+
+  // Bagudkompatibilitet: uden kunTekst også danne opsummering i ét kald
   if (!raaTekst) {
     return json({
       raaTekst: "",
@@ -411,6 +457,52 @@ async function transskriber(request, env) {
     })
   }
 
+  const opsummeret = await koerOpsummering(env, raaTekst)
+  return json({
+    raaTekst,
+    ...opsummeret,
+  })
+}
+
+/**
+ * POST /api/opsummer-log — AI-analyse af samlet transskription (lange gennemgange).
+ * Body JSON: { tekst: string }
+ */
+async function opsummerLog(request, env) {
+  const pin = checkPin(request, env)
+  if (!pin.ok) return pin.response
+  const aiCheck = requireAi(env)
+  if (!aiCheck.ok) return aiCheck.response
+
+  if (request.method !== "POST") {
+    return json({ fejl: "Metode ikke tilladt" }, 405)
+  }
+
+  const body = await readJsonBody(request)
+  const tekst =
+    typeof body?.tekst === "string"
+      ? body.tekst
+      : typeof body?.raaTekst === "string"
+        ? body.raaTekst
+        : ""
+
+  if (!tekst.trim()) {
+    return json({ fejl: "Manglende tekst. Send JSON { tekst: \"...\" }." }, 400)
+  }
+
+  // Undgå ekstremt store payloads (lange 15+ min gennemgange er typisk langt under)
+  if (tekst.length > 200_000) {
+    return json({ fejl: "Teksten er for lang (max 200.000 tegn)." }, 413)
+  }
+
+  const resultat = await koerOpsummering(env, tekst.trim())
+  return json({
+    raaTekst: tekst.trim(),
+    ...resultat,
+  })
+}
+
+async function koerOpsummering(env, raaTekst) {
   let parsed = null
   try {
     const llm = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
@@ -418,10 +510,10 @@ async function transskriber(request, env) {
         { role: "system", content: SAGSLOG_SYSTEM_PROMPT },
         {
           role: "user",
-          content: `Transskription af kundegennemgang:\n\n${raaTekst}`,
+          content: `Transskription af kundegennemgang (kan være sammensat af flere lydbidder):\n\n${raaTekst}`,
         },
       ],
-      max_tokens: 1024,
+      max_tokens: 1500,
       temperature: 0.2,
     })
     const svarTekst =
@@ -434,19 +526,11 @@ async function transskriber(request, env) {
             : ""
     parsed = parseAiJson(svarTekst)
   } catch (err) {
-    // Fortsæt med fallback-opsummering fra rå tekst
     parsed = null
     console.error("LLM-opsummering fejlede:", err?.message || err)
   }
 
-  const { opsummering, aftaltePunkter, huskeliste } = normaliserAiSvar(parsed, raaTekst)
-
-  return json({
-    raaTekst,
-    opsummering,
-    aftaltePunkter,
-    huskeliste,
-  })
+  return normaliserAiSvar(parsed, raaTekst)
 }
 
 function uint8ToBase64(bytes) {
@@ -478,7 +562,12 @@ async function handleApi(request, env, url) {
   }
 
   if (path === "/api/transskriber") {
-    if (request.method === "POST") return transskriber(request, env)
+    if (request.method === "POST") return transskriber(request, env, url)
+    return json({ fejl: "Metode ikke tilladt" }, 405)
+  }
+
+  if (path === "/api/opsummer-log") {
+    if (request.method === "POST") return opsummerLog(request, env)
     return json({ fejl: "Metode ikke tilladt" }, 405)
   }
 

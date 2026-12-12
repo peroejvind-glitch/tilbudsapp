@@ -19,7 +19,7 @@ npm run dev
 - `src/components/TilbudsVisning.jsx` — kundetilbud og udskrift
 - `src/App.jsx` — faser, overblik og sagsbjælke
 - `src/components/SagsLogbog.jsx` — sagslog, lydoptagelse, tjekliste og målefelt
-- `src/worker.js` — Cloudflare Worker: `/api/sager` (D1), `/api/transskriber` (Workers AI) + Static Assets fra `dist/`
+- `src/worker.js` — Cloudflare Worker: `/api/sager` (D1), `/api/transskriber` (Whisper), `/api/opsummer-log` (Llama) + Static Assets fra `dist/`
 - `wrangler.jsonc` — Worker-navn, assets-, AI- og D1-bindinger
 
 ## Cloudflare (sager i skyen)

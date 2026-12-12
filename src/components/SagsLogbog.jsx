@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { transskriberLyd } from "../utils/sagerApi.js"
+import { opsummerLog, transskriberLyd } from "../utils/sagerApi.js"
 import {
   KVALITET_TJEKLISTE,
   SAGSSTATUS_VALG,
@@ -8,6 +8,11 @@ import {
   tilfoejHuskelistePunkter,
   tomTeknikerLog,
 } from "../utils/teknikerLog.js"
+
+/** Hvert lydklip sendes til Whisper for sig — undgår Cloudflare/Whisper timeout. */
+const BID_MS = 25_000
+/** Soft loft: mindst 15 min tilladt; stop automatisk efter 30 min hvis glemt. */
+const MAX_OPTAGELSE_MS = 30 * 60 * 1000
 
 const tidspunktFmt = new Intl.DateTimeFormat("da-DK", {
   dateStyle: "medium",
@@ -70,17 +75,39 @@ export function SagsLogbog({ teknikerLog, onChange }) {
   const [sender, setSender] = useState(false)
   const [fejl, setFejl] = useState("")
   const [statusMsg, setStatusMsg] = useState("")
+  const [liveStatus, setLiveStatus] = useState("")
   const [nytHuskePunkt, setNytHuskePunkt] = useState("")
 
   const mediaRecorderRef = useRef(null)
   const chunksRef = useRef([])
   const streamRef = useRef(null)
+  const mimeTypeRef = useRef("")
   const timerRef = useRef(null)
+  const bidTimerRef = useRef(null)
   const startTidRef = useRef(0)
+  const sessionRef = useRef({
+    aktiv: false,
+    afslutter: false,
+    bidNr: 0,
+    tekster: /** @type {Map<number, string>} */ (new Map()),
+    pending: /** @type {Promise<void>[]} */ ([]),
+    transskriberetAntal: 0,
+  })
+  const afslutLockRef = useRef(false)
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
+      if (bidTimerRef.current) clearInterval(bidTimerRef.current)
+      sessionRef.current.aktiv = false
+      sessionRef.current.afslutter = true
+      try {
+        if (mediaRecorderRef.current?.state === "recording") {
+          mediaRecorderRef.current.stop()
+        }
+      } catch {
+        // ignore
+      }
       stopTracks()
     }
   }, [])
@@ -89,6 +116,27 @@ export function SagsLogbog({ teknikerLog, onChange }) {
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) track.stop()
       streamRef.current = null
+    }
+  }
+
+  function opdaterLiveStatus() {
+    const s = sessionRef.current
+    const bid = s.bidNr
+    const klar = s.transskriberetAntal
+    if (s.aktiv) {
+      setLiveStatus(
+        klar > 0
+          ? `Optager… (bid ${klar} transskriberet${bid > klar ? `, bid ${klar + 1} behandles` : ""})`
+          : bid > 0
+            ? `Optager… (sender bid ${bid})`
+            : "Optager…",
+      )
+    } else if (s.afslutter) {
+      setLiveStatus(
+        klar > 0
+          ? `Afslutter… venter på bid ${klar}/${Math.max(bid, klar)}`
+          : "Afslutter optagelse…",
+      )
     }
   }
 
@@ -178,9 +226,210 @@ export function SagsLogbog({ teknikerLog, onChange }) {
     })
   }
 
+  function startMediaRecorder() {
+    const stream = streamRef.current
+    if (!stream) return
+    const mimeType = mimeTypeRef.current
+    const recorder = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream)
+    chunksRef.current = []
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) chunksRef.current.push(event.data)
+    }
+    recorder.onstop = () => {
+      void haandterBidStoppet(recorder.mimeType || mimeType || "audio/webm")
+    }
+    mediaRecorderRef.current = recorder
+    // Hele bidet som én fil (komplet webm/mp4) — ikke timeslice midt i streamen
+    recorder.start()
+  }
+
+  /**
+   * Når en bid stoppes: send til Whisper, og genstart optager hvis sessionen stadig er aktiv.
+   */
+  async function haandterBidStoppet(mimeType) {
+    const chunks = chunksRef.current
+    chunksRef.current = []
+    const session = sessionRef.current
+    const skalGenstarte = session.aktiv && !session.afslutter
+
+    if (skalGenstarte) {
+      try {
+        startMediaRecorder()
+      } catch (err) {
+        session.aktiv = false
+        setOptager(false)
+        setFejl(`Kunne ikke fortsætte optagelse: ${err?.message || "ukendt fejl"}`)
+      }
+    } else {
+      mediaRecorderRef.current = null
+    }
+
+    if (!chunks.length) {
+      if (session.afslutter) void afslutSessionEfterBidder()
+      return
+    }
+
+    const bidNr = ++session.bidNr
+    const blob = new Blob(chunks, { type: mimeType || "audio/webm" })
+    opdaterLiveStatus()
+
+    const arbejde = (async () => {
+      try {
+        const svar = await transskriberLyd(blob, {
+          filnavn: `bid-${bidNr}`,
+          kunTekst: true,
+        })
+        const tekst = typeof svar?.raaTekst === "string" ? svar.raaTekst.trim() : ""
+        if (tekst) session.tekster.set(bidNr, tekst)
+        session.transskriberetAntal += 1
+        opdaterLiveStatus()
+      } catch (err) {
+        setFejl(
+          `Bid ${bidNr} kunne ikke transskriberes: ${err?.message || "ukendt fejl"}. Fortsætter…`,
+        )
+        session.transskriberetAntal += 1
+        opdaterLiveStatus()
+      }
+    })()
+
+    session.pending.push(arbejde)
+    await arbejde
+
+    if (session.afslutter && !session.aktiv) {
+      void afslutSessionEfterBidder()
+    }
+  }
+
+  function samletTekstFraBidder() {
+    const session = sessionRef.current
+    const numre = [...session.tekster.keys()].sort((a, b) => a - b)
+    return numre
+      .map((n) => session.tekster.get(n))
+      .filter(Boolean)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim()
+  }
+
+  async function afslutSessionEfterBidder() {
+    const session = sessionRef.current
+    if (!session.afslutter) return
+    if (afslutLockRef.current) return
+    if (mediaRecorderRef.current?.state === "recording") return
+
+    afslutLockRef.current = true
+    setSender(true)
+    setOptager(false)
+    setLiveStatus("Afslutter… venter på alle bidder")
+
+    try {
+      await Promise.allSettled([...session.pending])
+
+      stopTracks()
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
+        timerRef.current = null
+      }
+      if (bidTimerRef.current) {
+        clearInterval(bidTimerRef.current)
+        bidTimerRef.current = null
+      }
+
+      const varighedSekunder = Math.max(
+        0,
+        Math.floor((Date.now() - (startTidRef.current || Date.now())) / 1000),
+      )
+      const raaTekst = samletTekstFraBidder()
+      const antalBidder = session.bidNr
+      session.afslutter = false
+      setLiveStatus("")
+
+      if (!raaTekst) {
+        setFejl("Ingen tale kunne genkendes på optagelsen.")
+        setStatusMsg("")
+        return
+      }
+
+      setStatusMsg("Danner samlet opsummering…")
+      setFejl("")
+      try {
+        const svar = await opsummerLog(raaTekst)
+        const opsummering =
+          typeof svar?.opsummering === "string" && svar.opsummering.trim()
+            ? svar.opsummering.trim()
+            : "Optagelse gemt uden opsummering."
+        const aftaltePunkter = Array.isArray(svar?.aftaltePunkter) ? svar.aftaltePunkter : []
+        const huskeFraAi = Array.isArray(svar?.huskeliste) ? svar.huskeliste : []
+
+        const indlaeg = {
+          id: nyLogId(),
+          tidspunkt: new Date().toISOString(),
+          type: "lyd",
+          tekst: opsummering,
+          opsummering,
+          aftaltePunkter,
+          huskeliste: huskeFraAi,
+          raaTekst,
+          varighedSekunder,
+          antalBidder,
+        }
+
+        onChange((nu) => {
+          const basis = { ...tomTeknikerLog(), ...(nu && typeof nu === "object" ? nu : {}) }
+          return {
+            ...basis,
+            logIndlaeg: [indlaeg, ...(Array.isArray(basis.logIndlaeg) ? basis.logIndlaeg : [])],
+            huskeliste: tilfoejHuskelistePunkter(basis.huskeliste, [
+              ...huskeFraAi,
+              ...aftaltePunkter,
+            ]),
+          }
+        })
+        setStatusMsg(
+          `Lydgennemgang tilføjet (${formatTimer(varighedSekunder)}, ${antalBidder} bid)`,
+        )
+      } catch (err) {
+        setFejl(err?.message || "Opsummering fejlede")
+        setStatusMsg("")
+        if (raaTekst) {
+          onChange((nu) => {
+            const basis = { ...tomTeknikerLog(), ...(nu && typeof nu === "object" ? nu : {}) }
+            const indlaeg = {
+              id: nyLogId(),
+              tidspunkt: new Date().toISOString(),
+              type: "lyd",
+              tekst: raaTekst.slice(0, 500) + (raaTekst.length > 500 ? "…" : ""),
+              opsummering: raaTekst.slice(0, 500),
+              aftaltePunkter: [],
+              huskeliste: [],
+              raaTekst,
+              varighedSekunder,
+              antalBidder,
+            }
+            return {
+              ...basis,
+              logIndlaeg: [indlaeg, ...(Array.isArray(basis.logIndlaeg) ? basis.logIndlaeg : [])],
+            }
+          })
+        }
+      }
+    } finally {
+      setSender(false)
+      setLiveStatus("")
+      session.pending = []
+      session.tekster = new Map()
+      session.bidNr = 0
+      session.transskriberetAntal = 0
+      afslutLockRef.current = false
+    }
+  }
+
   async function startOptagelse() {
     setFejl("")
     setStatusMsg("")
+    setLiveStatus("")
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setFejl("Din browser understøtter ikke lydoptagelse.")
       return
@@ -189,28 +438,43 @@ export function SagsLogbog({ teknikerLog, onChange }) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       streamRef.current = stream
-      const mimeType = vaelgMimeType()
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream)
-      chunksRef.current = []
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) chunksRef.current.push(event.data)
+      mimeTypeRef.current = vaelgMimeType()
+      afslutLockRef.current = false
+      sessionRef.current = {
+        aktiv: true,
+        afslutter: false,
+        bidNr: 0,
+        tekster: new Map(),
+        pending: [],
+        transskriberetAntal: 0,
       }
-      recorder.onstop = () => {
-        void haandterStoppetOptagelse(recorder.mimeType || mimeType || "audio/webm")
-      }
-      mediaRecorderRef.current = recorder
-      recorder.start(250)
+      startMediaRecorder()
       startTidRef.current = Date.now()
       setSekunder(0)
       setOptager(true)
+      setLiveStatus("Optager…")
       if (timerRef.current) clearInterval(timerRef.current)
       timerRef.current = setInterval(() => {
-        setSekunder(Math.floor((Date.now() - startTidRef.current) / 1000))
+        const elapsed = Date.now() - startTidRef.current
+        setSekunder(Math.floor(elapsed / 1000))
+        if (elapsed >= MAX_OPTAGELSE_MS && sessionRef.current.aktiv) {
+          setStatusMsg("Maks. 30 min nået — stopper og opsummerer…")
+          stopOptagelse()
+        }
       }, 250)
+      if (bidTimerRef.current) clearInterval(bidTimerRef.current)
+      bidTimerRef.current = setInterval(() => {
+        if (!sessionRef.current.aktiv || sessionRef.current.afslutter) return
+        const recorder = mediaRecorderRef.current
+        if (recorder && recorder.state === "recording") {
+          // Stop → onstop sender bid + genstarter ny recorder
+          recorder.stop()
+        }
+      }, BID_MS)
     } catch (err) {
       stopTracks()
+      sessionRef.current.aktiv = false
+      setOptager(false)
       setFejl(
         err?.name === "NotAllowedError"
           ? "Mikrofonadgang nægtet. Tillad mikrofon i browseren."
@@ -220,78 +484,26 @@ export function SagsLogbog({ teknikerLog, onChange }) {
   }
 
   function stopOptagelse() {
-    const recorder = mediaRecorderRef.current
-    if (!recorder || recorder.state === "inactive") {
+    const session = sessionRef.current
+    if (!session.aktiv && !mediaRecorderRef.current) {
       setOptager(false)
       stopTracks()
       return
     }
-    recorder.stop()
+    session.aktiv = false
+    session.afslutter = true
     setOptager(false)
-    if (timerRef.current) {
-      clearInterval(timerRef.current)
-      timerRef.current = null
-    }
-  }
-
-  async function haandterStoppetOptagelse(mimeType) {
-    stopTracks()
-    const chunks = chunksRef.current
-    chunksRef.current = []
-    mediaRecorderRef.current = null
-    const varighedSekunder = Math.max(
-      0,
-      Math.floor((Date.now() - (startTidRef.current || Date.now())) / 1000),
-    )
-
-    if (!chunks.length) {
-      setFejl("Optagelsen var tom.")
-      return
-    }
-
-    const blob = new Blob(chunks, { type: mimeType || "audio/webm" })
     setSender(true)
-    setStatusMsg("Transskriberer og opsummerer…")
-    setFejl("")
-    try {
-      const svar = await transskriberLyd(blob)
-      const opsummering =
-        typeof svar?.opsummering === "string" && svar.opsummering.trim()
-          ? svar.opsummering.trim()
-          : "Optagelse gemt uden opsummering."
-      const aftaltePunkter = Array.isArray(svar?.aftaltePunkter) ? svar.aftaltePunkter : []
-      const huskeFraAi = Array.isArray(svar?.huskeliste) ? svar.huskeliste : []
-      const raaTekst = typeof svar?.raaTekst === "string" ? svar.raaTekst : ""
-
-      const indlaeg = {
-        id: nyLogId(),
-        tidspunkt: new Date().toISOString(),
-        type: "lyd",
-        tekst: opsummering,
-        opsummering,
-        aftaltePunkter,
-        huskeliste: huskeFraAi,
-        raaTekst,
-        varighedSekunder,
-      }
-
-      onChange((nu) => {
-        const basis = { ...tomTeknikerLog(), ...(nu && typeof nu === "object" ? nu : {}) }
-        return {
-          ...basis,
-          logIndlaeg: [indlaeg, ...(Array.isArray(basis.logIndlaeg) ? basis.logIndlaeg : [])],
-          huskeliste: tilfoejHuskelistePunkter(basis.huskeliste, [
-            ...huskeFraAi,
-            ...aftaltePunkter,
-          ]),
-        }
-      })
-      setStatusMsg("Lydgennemgang tilføjet til sagslog")
-    } catch (err) {
-      setFejl(err?.message || "Transskribering fejlede")
-      setStatusMsg("")
-    } finally {
-      setSender(false)
+    setLiveStatus("Afslutter… sender sidste bid")
+    if (bidTimerRef.current) {
+      clearInterval(bidTimerRef.current)
+      bidTimerRef.current = null
+    }
+    const recorder = mediaRecorderRef.current
+    if (recorder && recorder.state === "recording") {
+      recorder.stop()
+    } else {
+      void afslutSessionEfterBidder()
     }
   }
 
@@ -355,8 +567,8 @@ export function SagsLogbog({ teknikerLog, onChange }) {
               Indtal gennemgang
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Optag kundegennemgangen. Workers AI transskriberer på dansk og opretter et
-              tidsstemplet log-indlæg.
+              Optag lange kundegennemgange (op til 30 min). Lyden deles i 25-sekunders bidder,
+              transskriberes løbende og opsummeres samlet når du stopper.
             </p>
 
             <div className="mt-5 flex flex-col items-center gap-3">
@@ -367,7 +579,7 @@ export function SagsLogbog({ teknikerLog, onChange }) {
                     ? "bg-rose-600 hover:bg-rose-500"
                     : "bg-amber-500 hover:bg-amber-400"
                 }`}
-                disabled={sender}
+                disabled={sender && !optager}
                 aria-pressed={optager}
                 aria-label={optager ? "Stop optagelse" : "Start lydoptagelse"}
                 onClick={() => (optager ? stopOptagelse() : startOptagelse())}
@@ -383,11 +595,18 @@ export function SagsLogbog({ teknikerLog, onChange }) {
               </button>
               <div className="text-center" aria-live="polite">
                 {optager ? (
-                  <p className="text-sm font-semibold text-rose-700 tabular-nums">
-                    Optager · {formatTimer(sekunder)}
-                  </p>
+                  <>
+                    <p className="text-sm font-semibold text-rose-700 tabular-nums">
+                      Optager · {formatTimer(sekunder)}
+                    </p>
+                    {liveStatus ? (
+                      <p className="mt-1 text-xs font-medium text-slate-600">{liveStatus}</p>
+                    ) : null}
+                  </>
                 ) : sender ? (
-                  <p className="text-sm font-semibold text-amber-700">Behandler optagelse…</p>
+                  <p className="text-sm font-semibold text-amber-700">
+                    {liveStatus || statusMsg || "Behandler optagelse…"}
+                  </p>
                 ) : (
                   <p className="text-sm text-slate-500">Tryk for at starte optagelse</p>
                 )}
