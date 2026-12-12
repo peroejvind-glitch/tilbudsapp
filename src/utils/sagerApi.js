@@ -34,7 +34,7 @@ async function parseSvar(response) {
 
   if (serUdSomHtml) {
     throw new Error(
-      "Sky-API er ikke tilgængelig her. Deploy til Cloudflare Pages med D1-binding (env.DB).",
+      "Sky-API er ikke tilgængelig her. Deploy til Cloudflare Workers med D1-binding (env.DB).",
     )
   }
 
@@ -48,7 +48,7 @@ async function parseSvar(response) {
     const fejl =
       data?.fejl ||
       (response.status === 404
-        ? "Sky-API ikke fundet (HTTP 404). Deploy Pages Functions + D1."
+        ? "Sky-API ikke fundet (HTTP 404). Deploy Cloudflare Worker + D1."
         : `HTTP ${response.status}`)
     throw new Error(fejl)
   }
