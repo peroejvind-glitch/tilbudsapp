@@ -32,7 +32,8 @@ function SalgsPanel({ tilbud, onChange }) {
           <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Salgsfase</p>
           <h1 className="mt-1 font-serif text-4xl text-cream">Tilbud & rabat</h1>
           <p className="mt-2 text-sm text-cream/75">
-            Justér avance og rabat, før tilbuddet sendes til kunden.
+            Her sætter du avance og rabat til kunden. Tid og ca.-pris er allerede bygget i
+            projekteringen.
           </p>
         </header>
 
@@ -153,33 +154,40 @@ function SalgsPanel({ tilbud, onChange }) {
 
 function Overblikskort({ tilbud }) {
   const resultat = beregnTilbud(tilbud)
+  const harLinjer = Array.isArray(tilbud.linjer) && tilbud.linjer.length > 0
 
   return (
     <section
       aria-label="Internt overblik"
       className="no-print shrink-0 border-b border-line bg-sheet px-4 py-2.5 sm:px-6"
     >
-      <div className="mx-auto grid max-w-6xl gap-2 sm:grid-cols-3">
-        <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
-          <p className="text-[11px] tracking-wide text-muted uppercase">Samlet tidsforbrug</p>
-          <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
-            {tal.format(resultat.samledeTimer)} t
-            <span className="ml-2 text-sm font-sans text-muted">
-              · ca. {tal.format(resultat.estimeretArbejdsdage)} dage
-            </span>
-          </p>
-        </div>
-        <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
-          <p className="text-[11px] tracking-wide text-muted uppercase">Materialekostpris</p>
-          <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
-            {kroner.format(resultat.materialeKostpris)}
-          </p>
-        </div>
-        <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
-          <p className="text-[11px] tracking-wide text-muted uppercase">Estimeret salgspris</p>
-          <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
-            {kroner.format(resultat.totalInklMoms)}
-          </p>
+      <div className="mx-auto max-w-6xl">
+        <p className="mb-2 text-xs text-muted">
+          Overblik over opgaven — tid, materialer og ca.-pris. Opdateres når du tilføjer linjer.
+          {!harLinjer ? " Tilføj opgaver til højre for at få tal her." : null}
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
+            <p className="text-[11px] tracking-wide text-muted uppercase">Ca. tid</p>
+            <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
+              {tal.format(resultat.samledeTimer)} t
+              <span className="ml-2 text-sm font-sans text-muted">
+                · ca. {tal.format(resultat.estimeretArbejdsdage)} dage
+              </span>
+            </p>
+          </div>
+          <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
+            <p className="text-[11px] tracking-wide text-muted uppercase">Materialer (indkøb)</p>
+            <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
+              {kroner.format(resultat.materialeKostpris)}
+            </p>
+          </div>
+          <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
+            <p className="text-[11px] tracking-wide text-muted uppercase">Ca. salgspris inkl. moms</p>
+            <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
+              {kroner.format(resultat.totalInklMoms)}
+            </p>
+          </div>
         </div>
       </div>
     </section>

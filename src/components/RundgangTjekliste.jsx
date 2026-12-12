@@ -1,8 +1,4 @@
-import {
-  anbefalBesvaerlighedFraRundgang,
-  autoTilvalgFraRundgang,
-  rundgangTjekliste,
-} from "../data/elKatalog.js"
+import { autoTilvalgFraRundgang, rundgangTjekliste } from "../data/elKatalog.js"
 
 function grupperEfterKategori(punkter) {
   /** @type {Map<string, typeof rundgangTjekliste>} */
@@ -15,28 +11,18 @@ function grupperEfterKategori(punkter) {
   return [...grupper.entries()]
 }
 
-function anvendRundgang(afkrydset, ekstra = {}) {
-  const anbefalet = anbefalBesvaerlighedFraRundgang(afkrydset)
-  const autoTilvalg = autoTilvalgFraRundgang(afkrydset)
-  return {
-    ...ekstra,
-    rundgangAfkrydset: afkrydset,
-    besvaerlighedsGradId: anbefalet.id,
-    ...(autoTilvalg.inkluderServicevogn ? { inkluderServicevogn: true } : {}),
-    ...(autoTilvalg.inkluderSlutkontrol ? { inkluderSlutkontrol: true } : {}),
-  }
-}
-
 export function RundgangTjekliste({ tilbud, onChange }) {
   const afkrydset = Array.isArray(tilbud.rundgangAfkrydset) ? tilbud.rundgangAfkrydset : []
   const noter = typeof tilbud.rundgangsNoter === "string" ? tilbud.rundgangsNoter : ""
-  const anbefalet = anbefalBesvaerlighedFraRundgang(afkrydset)
   const autoTilvalg = autoTilvalgFraRundgang(afkrydset)
   const grupper = grupperEfterKategori(rundgangTjekliste)
   const totalPunkter = rundgangTjekliste.length
   const antalAfkrydset = afkrydset.filter((id) =>
     rundgangTjekliste.some((punkt) => punkt.id === id),
   ).length
+  const manglerServicevogn = Boolean(autoTilvalg.inkluderServicevogn) && !tilbud.inkluderServicevogn
+  const manglerSlutkontrol = Boolean(autoTilvalg.inkluderSlutkontrol) && !tilbud.inkluderSlutkontrol
+  const harForslag = manglerServicevogn || manglerSlutkontrol
 
   function skiftPunkt(id, checked) {
     onChange((nu) => {
@@ -44,14 +30,22 @@ export function RundgangTjekliste({ tilbud, onChange }) {
       const naeste = checked
         ? [...new Set([...nuværende, id])]
         : nuværende.filter((punktId) => punktId !== id)
-      return { ...nu, ...anvendRundgang(naeste) }
+      return { ...nu, rundgangAfkrydset: naeste }
     })
+  }
+
+  function anvendTilvalg() {
+    onChange((nu) => ({
+      ...nu,
+      ...(manglerServicevogn ? { inkluderServicevogn: true } : {}),
+      ...(manglerSlutkontrol ? { inkluderSlutkontrol: true } : {}),
+    }))
   }
 
   function nulstilRundgang() {
     onChange((nu) => ({
       ...nu,
-      ...anvendRundgang([]),
+      rundgangAfkrydset: [],
       rundgangsNoter: "",
     }))
   }
@@ -79,7 +73,8 @@ export function RundgangTjekliste({ tilbud, onChange }) {
           </button>
         </div>
         <p className="mt-2 text-sm text-cream/75">
-          Afkryds på stedet. Besværlighed sættes automatisk ud fra listen.
+          Internt grundlag for projektet: hvad du så på stedet. Tid, materialer og ca.-pris kommer
+          fra linjerne til højre — ikke fra afkrydsningen.
         </p>
         <p className="mt-2 text-xs text-cream/65" aria-live="polite">
           {antalAfkrydset} af {totalPunkter} punkter
@@ -99,26 +94,27 @@ export function RundgangTjekliste({ tilbud, onChange }) {
             }}
           />
         </div>
-        <div className="mt-3 rounded-md border border-copper/35 bg-bench px-3 py-2">
-          <p className="text-[11px] tracking-wide text-cream/60 uppercase">Besværlighed</p>
-          <p className="mt-0.5 text-sm font-semibold text-cream">
-            {anbefalet.navn}
-            <span className="ml-2 font-normal text-cream/65">
-              · faktor {anbefalet.faktor.toLocaleString("da-DK")}
-            </span>
-          </p>
-          {(autoTilvalg.inkluderServicevogn || autoTilvalg.inkluderSlutkontrol) && (
-            <p className="mt-1 text-xs text-cream/70">
+
+        {harForslag ? (
+          <div className="mt-3 rounded-md border border-copper/35 bg-bench px-3 py-2">
+            <p className="text-[11px] tracking-wide text-cream/60 uppercase">Forslag fra rundgang</p>
+            <p className="mt-1 text-xs text-cream/80">
               {[
-                autoTilvalg.inkluderServicevogn ? "servicevogn" : null,
-                autoTilvalg.inkluderSlutkontrol ? "slutkontrol" : null,
+                manglerServicevogn ? "servicevogn/kørsel" : null,
+                manglerSlutkontrol ? "lovpligtig slutkontrol" : null,
               ]
                 .filter(Boolean)
-                .join(" · ")}{" "}
-              tilvalgt
+                .join(" · ")}
             </p>
-          )}
-        </div>
+            <button
+              type="button"
+              className="mt-2 w-full rounded-md bg-copper px-3 py-1.5 text-xs font-semibold text-cream hover:bg-copper/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+              onClick={anvendTilvalg}
+            >
+              Tilføj til opgaven
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="panel-scroll min-h-0 flex-1 px-5 py-4 pb-10">

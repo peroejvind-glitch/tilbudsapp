@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import {
+  besvaerlighedsGrader,
   elKatalog,
-  findBesvaerlighedsGrad,
   monteringsMetoderForKategori,
   standardMonteringsMetodeId,
 } from "../data/elKatalog.js"
@@ -68,7 +68,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
   }, [onChange])
 
   const resultat = beregnTilbud(tilbud)
-  const besvaerlighed = findBesvaerlighedsGrad(tilbud.besvaerlighedsGradId ?? "standard")
+  const besvaerlighedsGradId = tilbud.besvaerlighedsGradId ?? "standard"
   const inkluderServicevogn = Boolean(tilbud.inkluderServicevogn)
   const inkluderSlutkontrol = Boolean(tilbud.inkluderSlutkontrol)
 
@@ -143,7 +143,8 @@ export function OpgaveBygger({ tilbud, onChange }) {
           <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Eltilbud</p>
           <h1 className="mt-1 font-serif text-4xl text-cream">Byg opgaven</h1>
           <p className="mt-2 text-sm text-cream/75">
-            Vælg fra kataloget, eller skriv en egen linje. Overblikket øverst følger med.
+            Tilføj linjer for at få overblik over tid, materialer og ca.-pris øverst. Rundgangen til
+            venstre er kun dit interne besigtigelsesgrundlag.
           </p>
         </header>
 
@@ -165,9 +166,24 @@ export function OpgaveBygger({ tilbud, onChange }) {
               <span className="shrink-0 text-xs text-muted">kr/t</span>
             </span>
           </label>
-          <p className="mt-3 rounded-md bg-bench-raised px-3 py-2 text-xs text-cream/80">
-            Besværlighed styres fra rundgangen:{" "}
-            <span className="font-semibold text-cream">{besvaerlighed.navn}</span>
+          <label className="mt-3 block text-xs text-cream/70" htmlFor="besvaerlighed">
+            Besværlighed (tidsfaktor)
+            <select
+              id="besvaerlighed"
+              className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+              value={besvaerlighedsGradId}
+              onChange={(event) => saetFelt("besvaerlighedsGradId", event.target.value)}
+            >
+              {besvaerlighedsGrader.map((grad) => (
+                <option key={grad.id} value={grad.id}>
+                  {grad.navn} (×{grad.faktor.toLocaleString("da-DK")})
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-2 text-xs leading-relaxed text-cream/65">
+            Besværlighed ganger arbejdstiden og påvirker dermed ca.-prisen. Rabat til kunden sættes
+            separat i salgsfasen.
           </p>
           <div className="mt-3 grid gap-2">
             <label className="flex items-start gap-2 text-xs text-cream/80" htmlFor="servicevogn">
@@ -191,9 +207,6 @@ export function OpgaveBygger({ tilbud, onChange }) {
               <span>Inkluder lovpligtig slutkontrol</span>
             </label>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-cream/65">
-            Avance og rabat sættes i salgsfasen. Arbejdsløn er timepris ganget med timer.
-          </p>
         </section>
 
         <section className="mt-6" aria-labelledby="katalog-titel">
@@ -351,7 +364,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
       </div>
 
       <footer className="shrink-0 border-t border-white/10 bg-bench px-5 py-4">
-        <p className="text-xs tracking-wide text-cream/65 uppercase">Estimeret inkl. moms</p>
+        <p className="text-xs tracking-wide text-cream/65 uppercase">Ca. salgspris inkl. moms</p>
         <p className="font-serif text-4xl text-cream" aria-live="polite">
           {kroner.format(resultat.totalInklMoms)}
         </p>
