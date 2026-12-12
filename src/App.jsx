@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { OpgaveBygger } from "./components/OpgaveBygger.jsx"
+import { OpgaveBygger, PrisHovedtal } from "./components/OpgaveBygger.jsx"
 import {
   ProjektdokumentPanel,
   ProjektdokumentVisning,
@@ -188,7 +188,6 @@ function SalgsPanel({ tilbud, onChange }) {
 function Overblikskort({ tilbud }) {
   const resultat = beregnTilbud(tilbud)
   const harLinjer = Array.isArray(tilbud.linjer) && tilbud.linjer.length > 0
-
   return (
     <section
       aria-label="Internt overblik"
@@ -199,7 +198,7 @@ function Overblikskort({ tilbud }) {
           Overblik over opgaven — tid, materialer og ca.-pris. Samles i projektdokumentet til print.
           {!harLinjer ? " Tilføj opgaver til højre for at få tal her." : null}
         </p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)]">
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 shadow-sm">
             <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               Ca. tid
@@ -209,6 +208,9 @@ function Overblikskort({ tilbud }) {
               <span className="ml-2 text-sm font-medium text-slate-500">
                 · ca. {tal.format(resultat.estimeretArbejdsdage)} dage
               </span>
+            </p>
+            <p className="mt-1 text-xs text-slate-500 tabular-nums">
+              Basistid {tal.format(resultat.basisTimer ?? 0)} t
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 shadow-sm">
@@ -220,12 +222,7 @@ function Overblikskort({ tilbud }) {
             </p>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm">
-            <p className="text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
-              Ca. salgspris inkl. moms
-            </p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
-              {kroner.format(resultat.totalInklMoms)}
-            </p>
+            <PrisHovedtal resultat={resultat} />
           </div>
         </div>
       </div>
@@ -245,6 +242,8 @@ export default function App() {
     linjer: [],
     rundgangAfkrydset: [],
     rundgangsNoter: "",
+    manueltTidstillægProcent: 0,
+    manueltTidstillægNote: "",
     projektBilleder: [],
     besvaerlighedsGradId: "standard",
     inkluderServicevogn: false,

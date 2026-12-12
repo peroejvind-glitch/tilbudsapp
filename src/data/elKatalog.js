@@ -196,8 +196,15 @@ export const SLUTKONTROL_TIMER = 0.5
  * @property {string} tekst
  * @property {string} kategori
  * @property {string} [foreslaaetBesvaerlighed]
+ * @property {number} [tidsTillaegProcent]
+ * @property {string} [tillaegGruppe]
+ * @property {string} [tillaegForklaring]
+ * @property {number} [fastTillaegPris]
  * @property {{ inkluderServicevogn?: boolean, inkluderSlutkontrol?: boolean }} [autoTilvalg]
  */
+
+/** Maksimalt samlet automatisk rundgangstillæg i procent (før manuelt tillæg). */
+export const MAX_RUNDGANG_PROCENT = 25
 
 /** @type {RundgangTjekpunkt[]} */
 export const rundgangTjekliste = [
@@ -223,12 +230,18 @@ export const rundgangTjekliste = [
     tekst: "Ingen tegninger — opmåling og kortlægning skal ske på stedet",
     kategori: "Projekt & Kunde",
     foreslaaetBesvaerlighed: "traengt-aeldre",
+    tidsTillaegProcent: 5,
+    tillaegGruppe: "projektering",
+    tillaegForklaring: "Opmåling og registrering på stedet",
   },
   {
     id: "beboer-hjemme-under-arbejde",
     tekst: "Beboere forventes hjemme under arbejdet",
     kategori: "Projekt & Kunde",
     foreslaaetBesvaerlighed: "traengt-aeldre",
+    tidsTillaegProcent: 10,
+    tillaegGruppe: "beboer_rammer",
+    tillaegForklaring: "Afdækning, møbelflyt og daglig oprydning",
   },
   {
     id: "tom-bolig",
@@ -443,6 +456,9 @@ export const rundgangTjekliste = [
     tekst: "Begrænset arbejdstid (beboere hjemme / støjregler)",
     kategori: "Adgang & Logistik",
     foreslaaetBesvaerlighed: "traengt-aeldre",
+    tidsTillaegProcent: 12,
+    tillaegGruppe: "beboer_rammer",
+    tillaegForklaring: "Opstart/nedpakning og støjrammer (erstatter alm. beboer-tillæg)",
   },
   {
     id: "snaever-opgang",
@@ -466,6 +482,8 @@ export const rundgangTjekliste = [
     id: "affald-bortskaffelse",
     tekst: "Affald / gammel installation skal bortskaffes særskilt",
     kategori: "Adgang & Logistik",
+    fastTillaegPris: 550,
+    tillaegForklaring: "Fast tillæg for bortskaffelse af affald",
   },
 
   // Sikkerhed & Afslutning
@@ -480,6 +498,9 @@ export const rundgangTjekliste = [
     tekst: "Naboer / fællesarealer påvirkes (opgang, loft, tavlerum)",
     kategori: "Sikkerhed & Afslutning",
     foreslaaetBesvaerlighed: "traengt-aeldre",
+    tidsTillaegProcent: 5,
+    tillaegGruppe: "fælles_logistik",
+    tillaegForklaring: "Hensyn og afdækning i opgang/fællesarealer",
   },
   {
     id: "slutkontrol-krav",

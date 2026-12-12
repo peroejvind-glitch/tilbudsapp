@@ -27,6 +27,165 @@ const enheder = [
 const felt =
   "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
 
+/** Udspecificering af tids-/besværlighedstillæg — bruges i projektering og arbejdsdokument. */
+export function TidstillægOversigt({ resultat }) {
+  const detaljer = Array.isArray(resultat.rundgangTillaegDetaljer)
+    ? resultat.rundgangTillaegDetaljer
+    : []
+  const procentDetaljer = detaljer.filter((d) => d.type === "procent")
+  const fasteDetaljer = detaljer.filter((d) => d.type === "fast")
+  const fortegn = resultat.besvaerlighedsProcent >= 0 ? "+" : ""
+
+  return (
+    <section
+      aria-labelledby="tidstillaeg-titel"
+      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+    >
+      <h3 id="tidstillaeg-titel" className="text-sm font-semibold text-slate-900">
+        Udspecificering af tids- og besværlighedstillæg
+      </h3>
+      <dl className="mt-3 grid gap-2 text-sm">
+        <div className="flex justify-between gap-4">
+          <dt className="text-slate-500">Basistid</dt>
+          <dd className="font-semibold tabular-nums text-slate-900">
+            {tal.format(resultat.basisTimer ?? 0)} t
+          </dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-slate-500">
+            Besværlighed ({resultat.besvaerlighedsGradNavn})
+          </dt>
+          <dd className="font-semibold tabular-nums text-slate-900">
+            {fortegn}
+            {tal.format(resultat.besvaerlighedsProcent ?? 0)} % (
+            {fortegn}
+            {tal.format(resultat.besvaerlighedsEkstraTimer ?? 0)} t)
+          </dd>
+        </div>
+        {procentDetaljer.map((punkt) => {
+          if (punkt.status === "erstattet") {
+            return (
+              <div key={punkt.id} className="flex justify-between gap-4 text-slate-400">
+                <dt className="line-through decoration-slate-300">
+                  {punkt.tekst}
+                  <span className="mt-0.5 block text-xs no-underline">
+                    +{tal.format(punkt.procentRaekke)} % — erstattet af{" "}
+                    {punkt.erstattetAfTekst ?? "andet tillæg"}
+                  </span>
+                </dt>
+                <dd className="tabular-nums line-through">
+                  +{tal.format(punkt.procentRaekke)} %
+                </dd>
+              </div>
+            )
+          }
+          if (punkt.status === "begraenset_af_loft") {
+            return (
+              <div key={punkt.id} className="flex justify-between gap-4">
+                <dt className="text-slate-500">
+                  {punkt.tekst}
+                  <span className="mt-0.5 block text-xs text-amber-700">
+                    Begrænset af loft ({resultat.maxRundgangProcent} %)
+                    {punkt.forklaring ? ` · ${punkt.forklaring}` : ""}
+                  </span>
+                </dt>
+                <dd className="font-semibold tabular-nums text-slate-900">
+                  +{tal.format(punkt.procent)} % (+{tal.format(punkt.ekstraTimer)} t)
+                </dd>
+              </div>
+            )
+          }
+          return (
+            <div key={punkt.id} className="flex justify-between gap-4">
+              <dt className="text-slate-500">
+                {punkt.tekst}
+                {punkt.forklaring ? (
+                  <span className="mt-0.5 block text-xs text-slate-400">{punkt.forklaring}</span>
+                ) : null}
+              </dt>
+              <dd className="font-semibold tabular-nums text-slate-900">
+                +{tal.format(punkt.procent)} % (+{tal.format(punkt.ekstraTimer)} t)
+              </dd>
+            </div>
+          )
+        })}
+        {resultat.loftRammet ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+            Loft på +{resultat.maxRundgangProcent} % for automatiske rundgangstillæg er ramt
+            (rå sum {tal.format(resultat.rundgangAutomatiskProcentFoerLoft ?? 0)} %).
+          </p>
+        ) : null}
+        {resultat.manueltTidstillægProcent > 0 ? (
+          <div className="flex justify-between gap-4">
+            <dt className="text-slate-500">
+              Manuelt ekstra tidstillæg
+              {resultat.manueltTidstillægNote ? (
+                <span className="mt-0.5 block text-xs text-slate-400">
+                  {resultat.manueltTidstillægNote}
+                </span>
+              ) : null}
+            </dt>
+            <dd className="font-semibold tabular-nums text-slate-900">
+              +{tal.format(resultat.manueltTidstillægProcent)} % (+
+              {tal.format(resultat.manueltEkstraTimer ?? 0)} t)
+            </dd>
+          </div>
+        ) : null}
+        {fasteDetaljer.map((punkt) => (
+          <div key={punkt.id} className="flex justify-between gap-4">
+            <dt className="text-slate-500">
+              {punkt.tekst}
+              {punkt.forklaring ? (
+                <span className="mt-0.5 block text-xs text-slate-400">{punkt.forklaring}</span>
+              ) : null}
+            </dt>
+            <dd className="font-semibold tabular-nums text-slate-900">
+              {kroner.format(punkt.fastPris ?? 0)}
+            </dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-4 border-t border-slate-200 pt-2">
+          <dt className="font-semibold text-slate-900">Samlet arbejdstid</dt>
+          <dd className="font-semibold tabular-nums text-slate-900">
+            {tal.format(resultat.samledeTimer)} t
+          </dd>
+        </div>
+      </dl>
+    </section>
+  )
+}
+
+export function PrisHovedtal({ resultat, variant = "light" }) {
+  const mork = variant === "dark"
+  return (
+    <div>
+      <p
+        className={`text-xs font-semibold tracking-wide uppercase ${
+          mork ? "text-slate-400" : "text-slate-500"
+        }`}
+      >
+        Pris ekskl. moms
+      </p>
+      <p
+        className={`mt-1 text-3xl font-semibold tracking-tight tabular-nums ${
+          mork ? "text-white" : "text-slate-950"
+        }`}
+        aria-live="polite"
+      >
+        {kroner.format(resultat.totalEksklMoms)}
+      </p>
+      <p
+        className={`mt-1 text-sm tabular-nums ${mork ? "text-emerald-300" : "text-emerald-800"}`}
+      >
+        Dækningsbidrag ekskl. moms: {kroner.format(resultat.daekningsbidrag ?? 0)}
+      </p>
+      <p className={`mt-1 text-sm tabular-nums ${mork ? "text-slate-400" : "text-slate-500"}`}>
+        Pris inkl. moms: {kroner.format(resultat.totalInklMoms)}
+      </p>
+    </div>
+  )
+}
+
 export function OpgaveBygger({ tilbud, onChange }) {
   useEffect(() => {
     onChange((nu) => {
@@ -67,6 +226,14 @@ export function OpgaveBygger({ tilbud, onChange }) {
       }
       if (nu.projektBilleder == null) {
         naeste.projektBilleder = []
+        aendret = true
+      }
+      if (nu.manueltTidstillægProcent == null) {
+        naeste.manueltTidstillægProcent = 0
+        aendret = true
+      }
+      if (nu.manueltTidstillægNote == null) {
+        naeste.manueltTidstillægNote = ""
         aendret = true
       }
 
@@ -396,16 +563,15 @@ export function OpgaveBygger({ tilbud, onChange }) {
             </ul>
           )}
         </section>
+
+        <div className="mt-6">
+          <TidstillægOversigt resultat={resultat} />
+        </div>
       </div>
 
       <footer className="shrink-0 border-t border-slate-200 bg-slate-900 px-5 py-4 text-white">
-        <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
-          Ca. salgspris inkl. moms
-        </p>
-        <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums" aria-live="polite">
-          {kroner.format(resultat.totalInklMoms)}
-        </p>
-        <p className="mt-1 text-sm text-slate-300 tabular-nums">
+        <PrisHovedtal resultat={resultat} variant="dark" />
+        <p className="mt-2 text-sm text-slate-300 tabular-nums">
           {tal.format(resultat.samledeTimer)} t · ca. {tal.format(resultat.estimeretArbejdsdage)}{" "}
           dage
         </p>

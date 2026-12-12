@@ -106,9 +106,12 @@ export function TilbudsVisning({ tilbud }) {
                   </>
                 ) : (
                   <>
-                    <span className="block text-xs text-slate-500">I alt inkl. moms</span>
+                    <span className="block text-xs text-slate-500">I alt ekskl. moms</span>
                     <span className="text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">
-                      {kroner.format(resultat.totalInklMoms)}
+                      {kroner.format(resultat.totalEksklMoms)}
+                    </span>
+                    <span className="mt-1 block text-sm text-slate-500 tabular-nums">
+                      inkl. moms: {kroner.format(resultat.totalInklMoms)}
                     </span>
                   </>
                 )}
@@ -155,6 +158,12 @@ export function TilbudsVisning({ tilbud }) {
             <p className="mt-4 text-sm text-slate-500 tabular-nums">
               Forudsætninger: timepris {kroner.format(resultat.timepris)} og materialeavance{" "}
               {tal.format(resultat.avanceProcent)} %. Materialer nedenfor er inkl. avance.
+              {resultat.rundgangAutomatiskProcent > 0 || resultat.manueltTidstillægProcent > 0
+                ? ` Arbejdstiden inkluderer besigtigelsestillæg (i alt +${tal.format(
+                    (resultat.rundgangAutomatiskProcent ?? 0) +
+                      (resultat.manueltTidstillægProcent ?? 0),
+                  )} % på skalerbare timer; rene timelinjer er uden tillæg).`
+                : ""}
             </p>
           )}
 
