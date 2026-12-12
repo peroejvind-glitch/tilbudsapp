@@ -1,7 +1,6 @@
 {
-  // Cloudflare Worker + Static Assets (Vite dist/) + D1 til kundesager.
-  // Bind databasen i dashboardet (Settings → Bindings), eller udfyld database_id
-  // efter: npx wrangler d1 create eltilbud-sager
+  // Cloudflare Worker + Static Assets (Vite dist/) + D1 + Workers AI.
+  // APP_PASSWORD sættes som Environment Variable / Secret i Cloudflare-dashboardet — ikke her.
   "name": "tilbudsapp",
   "main": "src/worker.js",
   "compatibility_date": "2026-01-01",
@@ -12,21 +11,16 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
+  // D1-binding (env.DB) — låst til tilbudsapp-db ved deploy.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tilbudsapp-db",
+      "database_id": "36765898-8039-4a98-9dd9-008565a000b0"
+    }
+  ],
   // Workers AI (env.AI) til tale-til-tekst og sagslog-opsummering.
   "ai": {
     "binding": "AI"
-  },
-  // D1-binding (env.DB). Udfyld database_id, eller opret bindingen i
-  // Workers → Settings → Bindings. Strukturen gør appen synlig som Worker med assets.
-  // "d1_databases": [
-  //   {
-  //     "binding": "DB",
-  //     "database_name": "eltilbud-sager",
-  //     "database_id": "ERSTAT_MED_DIN_DATABASE_ID"
-  //   }
-  // ]
-  // Adgangskode (Environment Variable APP_PASSWORD, fallback APP_PIN):
-  // "vars": {
-  //   "APP_PASSWORD": "din-hemmelige-kode"
-  // }
+  }
 }
