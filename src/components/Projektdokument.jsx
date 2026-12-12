@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { findBesvaerlighedsGrad, rundgangTjekliste } from "../data/elKatalog.js"
+import { PrisHovedtal, TidstillægOversigt } from "./OpgaveBygger.jsx"
 import { beregnTilbud } from "../utils/beregnTilbud.js"
 
 const kroner = new Intl.NumberFormat("da-DK", {
@@ -68,15 +69,16 @@ function grupperAfkrydset(afkrydset) {
   return [...grupper.entries()]
 }
 
-function materialerTilBestilling(linjer) {
+function materialerTilBestilling(specifikation) {
   /** @type {Map<string, { navn: string, enhed: string, antal: number, kostpris: number }>} */
   const map = new Map()
-  for (const linje of Array.isArray(linjer) ? linjer : []) {
+  for (const linje of Array.isArray(specifikation) ? specifikation : []) {
+    if (linje?.tilvalg) continue
     const navn = typeof linje.navn === "string" && linje.navn.trim() ? linje.navn.trim() : "Uden navn"
     const enhed = linje.enhed || "stk"
     const antal = Number(linje.antal) || 0
-    const kostpris = Number(linje.materialepris) || 0
-    if (antal <= 0) continue
+    const kostpris = Number(linje.kostprisPrEnhed ?? linje.materialepris) || 0
+    if (antal <= 0 || kostpris <= 0) continue
     const noegle = `${navn}|${enhed}|${kostpris}`
     const eksisterende = map.get(noegle)
     if (eksisterende) {
@@ -377,10 +379,14 @@ export function ProjektdokumentVisning({ tilbud }) {
   const noter = (tilbud.rundgangsNoter ?? "").trim()
   const besvaerlighed = findBesvaerlighedsGrad(tilbud.besvaerlighedsGradId ?? "standard")
   const rundgangGrupper = grupperAfkrydset(tilbud.rundgangAfkrydset)
-  const materialer = materialerTilBestilling(tilbud.linjer)
+  const materialer = materialerTilBestilling(resultat.specifikation)
   const billeder = Array.isArray(tilbud.projektBilleder) ? tilbud.projektBilleder : []
   const linjer = resultat.specifikation.filter((linje) => !linje.tilvalg)
   const tilvalg = resultat.specifikation.filter((linje) => linje.tilvalg)
+  const harTillaeg =
+    (resultat.rundgangTillaegDetaljer?.length ?? 0) > 0 ||
+    resultat.besvaerlighedsProcent !== 0 ||
+    resultat.manueltTidstillægProcent > 0
 
   useEffect(() => {
     const forrige = document.title
@@ -475,15 +481,14 @@ export function ProjektdokumentVisning({ tilbud }) {
                 </p>
               </div>
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
-                <p className="text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
-                  Ca. salgspris
-                </p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-950">
-                  {kroner.format(resultat.totalInklMoms)}
-                </p>
-                <p className="text-sm text-amber-800/80">inkl. moms</p>
+                <PrisHovedtal resultat={resultat} />
               </div>
             </div>
+            {harTillaeg ? (
+              <div className="mt-4 break-inside-avoid">
+                <TidstillægOversigt resultat={resultat} />
+              </div>
+            ) : null}
           </section>
 
           <section className="mt-8" aria-labelledby="dok-omfang">
@@ -599,10 +604,13 @@ export function ProjektdokumentVisning({ tilbud }) {
             </section>
           ) : null}
 
-          <p className="mt-8 text-xs leading-relaxed text-slate-500">
-            Internt dokument. Bruges til planlægning, materialebestilling og ca.-pris/tid til kunden.
-            Kundetilbuddet udskrives separat i salgsfasen.
-          </p>
+          <footer className="mt-8 break-inside-avoid border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
+            <p>
+              Internt dokument. Bruges til planlægning, materialebestilling og ca.-pris/tid til
+              kunden. Kundetilbuddet udskrives separat i salgsfasen. Priser er vejledende og baseret
+              på aktuelle satser, besværlighed og rundgangstillæg.
+            </p>
+          </footer>
         </article>
       </div>
     </section>

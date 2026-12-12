@@ -14,6 +14,9 @@ function grupperEfterKategori(punkter) {
 export function RundgangTjekliste({ tilbud, onChange }) {
   const afkrydset = Array.isArray(tilbud.rundgangAfkrydset) ? tilbud.rundgangAfkrydset : []
   const noter = typeof tilbud.rundgangsNoter === "string" ? tilbud.rundgangsNoter : ""
+  const manueltProcent = tilbud.manueltTidstillægProcent ?? ""
+  const manueltNote =
+    typeof tilbud.manueltTidstillægNote === "string" ? tilbud.manueltTidstillægNote : ""
   const autoTilvalg = autoTilvalgFraRundgang(afkrydset)
   const grupper = grupperEfterKategori(rundgangTjekliste)
   const totalPunkter = rundgangTjekliste.length
@@ -23,6 +26,11 @@ export function RundgangTjekliste({ tilbud, onChange }) {
   const manglerServicevogn = Boolean(autoTilvalg.inkluderServicevogn) && !tilbud.inkluderServicevogn
   const manglerSlutkontrol = Boolean(autoTilvalg.inkluderSlutkontrol) && !tilbud.inkluderSlutkontrol
   const harForslag = manglerServicevogn || manglerSlutkontrol
+  const harData =
+    antalAfkrydset > 0 ||
+    Boolean(noter.trim()) ||
+    Boolean(String(manueltProcent).trim()) ||
+    Boolean(manueltNote.trim())
 
   function skiftPunkt(id, checked) {
     onChange((nu) => {
@@ -47,6 +55,8 @@ export function RundgangTjekliste({ tilbud, onChange }) {
       ...nu,
       rundgangAfkrydset: [],
       rundgangsNoter: "",
+      manueltTidstillægProcent: 0,
+      manueltTidstillægNote: "",
     }))
   }
 
@@ -68,15 +78,15 @@ export function RundgangTjekliste({ tilbud, onChange }) {
           <button
             type="button"
             className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-amber-400 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-default disabled:opacity-40"
-            disabled={antalAfkrydset === 0 && !noter.trim()}
+            disabled={!harData}
             onClick={nulstilRundgang}
           >
             Nulstil
           </button>
         </div>
         <p className="mt-2 text-sm text-slate-500">
-          Afkryds på stedet. Punkter og noter kommer med i projektdokumentet, som du kan printe og
-          tage med på opgaven. Tid, materialer og ca.-pris kommer fra linjerne til højre.
+          Afkryds på stedet. Fordyrende punkter giver procenttillæg på arbejdstid (med anti-overlap
+          og loft). Punkter og noter kommer med i projektdokumentet.
         </p>
         <p className="mt-2 text-xs font-medium text-slate-500 tabular-nums" aria-live="polite">
           {antalAfkrydset} af {totalPunkter} punkter
@@ -145,6 +155,8 @@ export function RundgangTjekliste({ tilbud, onChange }) {
                 <ul className="mt-2 grid gap-1.5">
                   {punkter.map((punkt) => {
                     const checked = afkrydset.includes(punkt.id)
+                    const harProcent = typeof punkt.tidsTillaegProcent === "number"
+                    const harFast = typeof punkt.fastTillaegPris === "number"
                     return (
                       <li key={punkt.id}>
                         <label
@@ -162,7 +174,21 @@ export function RundgangTjekliste({ tilbud, onChange }) {
                             checked={checked}
                             onChange={(event) => skiftPunkt(punkt.id, event.target.checked)}
                           />
-                          <span className="min-w-0 leading-snug">{punkt.tekst}</span>
+                          <span className="min-w-0 leading-snug">
+                            <span className="block">{punkt.tekst}</span>
+                            {harProcent || harFast ? (
+                              <span
+                                className={`mt-0.5 block text-xs ${
+                                  checked ? "text-amber-300" : "text-amber-700"
+                                }`}
+                              >
+                                {harProcent
+                                  ? `+${punkt.tidsTillaegProcent} % tid`
+                                  : `+${punkt.fastTillaegPris} kr.`}
+                                {punkt.tillaegForklaring ? ` · ${punkt.tillaegForklaring}` : ""}
+                              </span>
+                            ) : null}
+                          </span>
                         </label>
                       </li>
                     )
@@ -173,8 +199,55 @@ export function RundgangTjekliste({ tilbud, onChange }) {
           })}
         </div>
 
+        <section
+          className="mt-5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+          aria-labelledby="manuelt-tillaeg-titel"
+        >
+          <h3 id="manuelt-tillaeg-titel" className="text-sm font-semibold text-slate-900">
+            Manuelt ekstra tidstillæg
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Lægges oven i automatiske rundgangstillæg (efter loft). Påvirker ikke rene timelinjer.
+          </p>
+          <label className="mt-3 block text-xs font-medium text-slate-500" htmlFor="manuelt-procent">
+            Ekstra tidstillæg (%)
+            <span className="mt-1 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900">
+              <input
+                id="manuelt-procent"
+                className="w-full bg-transparent text-sm tabular-nums outline-none"
+                inputMode="decimal"
+                autoComplete="off"
+                value={manueltProcent}
+                onChange={(event) =>
+                  onChange((nu) => ({
+                    ...nu,
+                    manueltTidstillægProcent: event.target.value,
+                  }))
+                }
+              />
+              <span className="shrink-0 text-xs text-slate-400">%</span>
+            </span>
+          </label>
+          <label className="mt-3 block text-xs font-medium text-slate-500" htmlFor="manuelt-note">
+            Note til tillæg
+            <input
+              id="manuelt-note"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+              lang="da"
+              placeholder='F.eks. "5. sal uden elevator"'
+              value={manueltNote}
+              onChange={(event) =>
+                onChange((nu) => ({
+                  ...nu,
+                  manueltTidstillægNote: event.target.value,
+                }))
+              }
+            />
+          </label>
+        </section>
+
         <label
-          className="mt-5 block rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium text-slate-500 shadow-sm"
+          className="mt-4 block rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium text-slate-500 shadow-sm"
           htmlFor="rundgangs-noter"
         >
           Interne besigtigelsesnoter
