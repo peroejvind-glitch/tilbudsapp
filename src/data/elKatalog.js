@@ -671,3 +671,198 @@ export function standardMonteringsMetodeId(kategori) {
   const metoder = monteringsMetoderForKategori(kategori)
   return metoder[0]?.id ?? null
 }
+
+/** @typedef {"specialvaerktoej" | "maaleudstyr" | "smaastumper"} PakkelisteKategoriId */
+
+/**
+ * @typedef {Object} PakkelistePunkt
+ * @property {string} id
+ * @property {string} navn
+ * @property {PakkelisteKategoriId} kategori
+ * @property {string} [aarsag]
+ */
+
+export const pakkelisteKategoriOrden = [
+  { id: "specialvaerktoej", label: "Specialværktøj & Maskiner" },
+  { id: "maaleudstyr", label: "Måleudstyr" },
+  { id: "smaastumper", label: "Småstumper i kassen" },
+]
+
+/**
+ * Regelbaseret pakkeliste til servicebilen ud fra linjer, montering og rundgang.
+ * @param {{
+ *   linjer?: Array<{ katalogId?: string|null, navn?: string, kategori?: string|null, monteringsMetodeId?: string|null }>,
+ *   rundgangIds?: string[],
+ *   inkluderSlutkontrol?: boolean,
+ * }} [opts]
+ * @returns {{ kategorier: Array<{ id: string, label: string, punkter: PakkelistePunkt[] }>, punkter: PakkelistePunkt[] }}
+ */
+export function genererPakkeliste({
+  linjer = [],
+  rundgangIds = [],
+  inkluderSlutkontrol = false,
+} = {}) {
+  const liste = Array.isArray(linjer) ? linjer : []
+  const rundgang = new Set(Array.isArray(rundgangIds) ? rundgangIds : [])
+  /** @type {Map<string, PakkelistePunkt>} */
+  const valgte = new Map()
+
+  function tilfoej(id, navn, kategori, aarsag) {
+    if (valgte.has(id)) return
+    valgte.set(id, { id, navn, kategori, aarsag })
+  }
+
+  const metodeIds = new Set(
+    liste.map((linje) => linje?.monteringsMetodeId).filter((id) => typeof id === "string" && id),
+  )
+  const katalogIds = new Set(
+    liste.map((linje) => linje?.katalogId).filter((id) => typeof id === "string" && id),
+  )
+  const kategorier = new Set(
+    liste.map((linje) => linje?.kategori).filter((id) => typeof id === "string" && id),
+  )
+  const navneTekst = liste
+    .map((linje) => (typeof linje?.navn === "string" ? linje.navn.toLowerCase() : ""))
+    .join(" ")
+
+  const harForfradaase = metodeIds.has("forfradaase")
+  const harRilletMur =
+    metodeIds.has("rillet-mursten") ||
+    metodeIds.has("indmuret-rillet") ||
+    metodeIds.has("rillet-letbeton")
+  const harKabeltraek =
+    katalogIds.has("kabeltraek") ||
+    kategorier.has("kabel") ||
+    metodeIds.has("over-loft") ||
+    metodeIds.has("fiskes-hulmur") ||
+    metodeIds.has("synlig-kabelkanal") ||
+    metodeIds.has("rillet-letbeton") ||
+    metodeIds.has("rillet-mursten") ||
+    rundgang.has("over-loft-adgang") ||
+    rundgang.has("kaelder-eller-loft")
+  const harLoftAdgang =
+    metodeIds.has("over-loft") ||
+    rundgang.has("over-loft-adgang") ||
+    rundgang.has("kaelder-eller-loft")
+  const harOmstilling =
+    katalogIds.has("omstilling-korrespondance-genbrug") ||
+    katalogIds.has("omstilling-korrespondance-nye-afbrydere") ||
+    navneTekst.includes("korrespondance")
+  const harFejlfinding = katalogIds.has("fejlfinding") || navneTekst.includes("fejlfinding")
+  const harStofledning = rundgang.has("gammel-stofledning")
+  const harTavle =
+    katalogIds.has("gruppetavle") ||
+    katalogIds.has("hpfi") ||
+    rundgang.has("nye-grupper-tavle") ||
+    rundgang.has("uoverskuelig-tavle") ||
+    rundgang.has("tavle-i-skab-traengt") ||
+    rundgang.has("komfur-ovn-effekt") ||
+    rundgang.has("slutkontrol-krav") ||
+    inkluderSlutkontrol ||
+    navneTekst.includes("tavle") ||
+    navneTekst.includes("gruppe")
+  const harBeboereEllerFaelles =
+    rundgang.has("beboer-hjemme-under-arbejde") ||
+    rundgang.has("begraenset-arbejdstid") ||
+    rundgang.has("naboer-paavirkes") ||
+    rundgang.has("snaever-opgang")
+
+  if (harForfradaase) {
+    tilfoej("skruemaskine", "Skruemaskine", "specialvaerktoej", "Forfradåse")
+    tilfoej("kopbor-68", "Kopbor Ø68 mm", "specialvaerktoej", "Forfradåse")
+    tilfoej("gipssav", "Gipssav", "specialvaerktoej", "Forfradåse")
+    tilfoej("vaterpas", "Vaterpas", "specialvaerktoej", "Forfradåse")
+  }
+
+  if (harRilletMur) {
+    tilfoej("rillefraeser", "Rillefræser", "specialvaerktoej", "Rillet mursten/beton")
+    tilfoej(
+      "industristoevsuger",
+      "Industristøvsuger (M-klasse)",
+      "specialvaerktoej",
+      "Rillet mursten/beton",
+    )
+    tilfoej(
+      "borehammer-mejssel",
+      "Borehammer med mejsel",
+      "specialvaerktoej",
+      "Rillet mursten/beton",
+    )
+    tilfoej("hoerevaern", "Høreværn", "specialvaerktoej", "Rillet mursten/beton")
+    tilfoej("sikkerhedsbriller", "Sikkerhedsbriller", "specialvaerktoej", "Rillet mursten/beton")
+  }
+
+  if (harKabeltraek || harLoftAdgang) {
+    tilfoej(
+      "soege-traekfjeder",
+      "Søgefjeder / trækfjeder",
+      "specialvaerktoej",
+      "Kabeltræk / loft",
+    )
+    tilfoej("pandelampe", "Pandelampe", "specialvaerktoej", "Kabeltræk / loft")
+    tilfoej("trappestige", "Trappestige", "specialvaerktoej", "Kabeltræk / loft")
+    tilfoej("kabelstrips-clips", "Kabelstrips / clips", "smaastumper", "Kabeltræk / loft")
+  }
+
+  if (harOmstilling || harFejlfinding || harStofledning) {
+    tilfoej(
+      "multimeter",
+      "Multimeter / gennemgangstester",
+      "maaleudstyr",
+      "Omstilling / fejlfinding / stofledning",
+    )
+    tilfoej(
+      "maerkestrips",
+      "Mærkestrips",
+      "smaastumper",
+      "Omstilling / fejlfinding / stofledning",
+    )
+    tilfoej(
+      "wago-sortiment",
+      "Ekstra sortiment Wago-muffer (2-, 3- og 5-leder)",
+      "smaastumper",
+      "Omstilling / fejlfinding / stofledning",
+    )
+  }
+
+  if (harTavle) {
+    tilfoej("vde-skruetraekkere", "VDE-isoleret skruetrækkersæt", "specialvaerktoej", "Tavlearbejde")
+    tilfoej("momentskruetraekker", "Momentskruetrækker", "specialvaerktoej", "Tavlearbejde")
+    tilfoej("tyller-presstang", "Tyller + presstang", "specialvaerktoej", "Tavlearbejde")
+    tilfoej(
+      "installationstester",
+      "Installationstester (RCD / Ik / Riso)",
+      "maaleudstyr",
+      "Tavlearbejde / slutkontrol",
+    )
+    tilfoej("tavlemaerkning", "Tavlemærkning", "smaastumper", "Tavlearbejde")
+  }
+
+  if (harBeboereEllerFaelles) {
+    tilfoej(
+      "afdaekningsfilt",
+      "Afdækningsfilt / plast",
+      "smaastumper",
+      "Beboere hjemme / fællesarealer",
+    )
+    tilfoej("stoevsuger-fin", "Støvsuger", "specialvaerktoej", "Beboere hjemme / fællesarealer")
+    tilfoej("overtraekssko", "Overtrækssko", "smaastumper", "Beboere hjemme / fællesarealer")
+  }
+
+  // Fast basissæt — altid med
+  tilfoej("wago-basis", "Wago-samlemuffer", "smaastumper", "Basissæt")
+  tilfoej("rawlplugs-skruer", "Rawlplugs / skruer", "smaastumper", "Basissæt")
+  tilfoej("isolerbaand", "Isolerbånd", "smaastumper", "Basissæt")
+  tilfoej("affaldsposer", "Affaldsposer", "smaastumper", "Basissæt")
+
+  const punkter = [...valgte.values()]
+  const kategorierUd = pakkelisteKategoriOrden
+    .map((kat) => ({
+      id: kat.id,
+      label: kat.label,
+      punkter: punkter.filter((p) => p.kategori === kat.id),
+    }))
+    .filter((kat) => kat.punkter.length > 0)
+
+  return { kategorier: kategorierUd, punkter }
+}

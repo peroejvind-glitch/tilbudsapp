@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { findBesvaerlighedsGrad, rundgangTjekliste } from "../data/elKatalog.js"
-import { PrisHovedtal, TidstillægOversigt } from "./OpgaveBygger.jsx"
+import { PakkelisteOversigt, PrisHovedtal, TidstillægOversigt } from "./OpgaveBygger.jsx"
 import { beregnTilbud } from "../utils/beregnTilbud.js"
 
 const kroner = new Intl.NumberFormat("da-DK", {
@@ -349,7 +349,7 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
   )
 }
 
-export function ProjektdokumentVisning({ tilbud }) {
+export function ProjektdokumentVisning({ tilbud, onChange }) {
   const [stempel] = useState(() => new Date())
   const resultat = beregnTilbud(tilbud)
   const nummer = dokumentnummer(stempel)
@@ -555,6 +555,12 @@ export function ProjektdokumentVisning({ tilbud }) {
               <p className="mt-3 text-sm text-slate-500">Ingen materialer at bestille endnu.</p>
             )}
           </section>
+
+          {resultat.pakkeliste?.punkter?.length > 0 ? (
+            <div className="mt-8">
+              <PakkelisteOversigt resultat={resultat} tilbud={tilbud} onChange={onChange} />
+            </div>
+          ) : null}
 
           <section className="mt-8" aria-labelledby="dok-rundgang">
             <h3 id="dok-rundgang" className="text-xl font-semibold tracking-tight text-slate-900">

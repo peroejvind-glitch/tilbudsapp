@@ -31,6 +31,102 @@ const enheder = [
 const felt =
   "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
 
+/** Afkrydsningsbar pakkeliste fra servicebilen — intern brug (skjules i kundetilbud). */
+export function PakkelisteOversigt({ resultat, tilbud, onChange }) {
+  const pakkeliste = resultat?.pakkeliste
+  const kategorier = Array.isArray(pakkeliste?.kategorier) ? pakkeliste.kategorier : []
+  const afkrydset = new Set(
+    Array.isArray(tilbud?.pakkelisteAfkrydset) ? tilbud.pakkelisteAfkrydset : [],
+  )
+  const totalPunkter = kategorier.reduce((sum, kat) => sum + kat.punkter.length, 0)
+  const antalAfkrydset = [...afkrydset].filter((id) =>
+    kategorier.some((kat) => kat.punkter.some((p) => p.id === id)),
+  ).length
+
+  if (totalPunkter === 0) return null
+
+  function skiftPunkt(id, checked) {
+    if (typeof onChange !== "function") return
+    onChange((nu) => {
+      const nuværende = Array.isArray(nu.pakkelisteAfkrydset) ? nu.pakkelisteAfkrydset : []
+      const naeste = checked
+        ? [...new Set([...nuværende, id])]
+        : nuværende.filter((punktId) => punktId !== id)
+      return { ...nu, pakkelisteAfkrydset: naeste }
+    })
+  }
+
+  return (
+    <section
+      aria-labelledby="pakkeliste-titel"
+      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm print:break-inside-avoid"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 id="pakkeliste-titel" className="text-sm font-semibold text-slate-900">
+            Pakkeliste fra servicebilen (Værktøj &amp; Småstumper)
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Udledes automatisk fra linjer, montering og rundgang. Afkryds ved bilen inden du går
+            op.
+          </p>
+        </div>
+        <p className="text-xs font-medium text-slate-500 tabular-nums" aria-live="polite">
+          {antalAfkrydset}/{totalPunkter} pakket
+        </p>
+      </div>
+      <div className="mt-3 grid gap-4">
+        {kategorier.map((kategori) => (
+          <div key={kategori.id}>
+            <p className="text-[11px] font-semibold tracking-wide text-amber-700 uppercase">
+              {kategori.label}
+            </p>
+            <ul className="mt-1.5 grid gap-1">
+              {kategori.punkter.map((punkt) => {
+                const checked = afkrydset.has(punkt.id)
+                return (
+                  <li key={punkt.id}>
+                    <label
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-sm ${
+                        checked
+                          ? "bg-slate-900 text-white"
+                          : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                      }`}
+                      htmlFor={`pakke-${punkt.id}`}
+                    >
+                      <input
+                        id={`pakke-${punkt.id}`}
+                        type="checkbox"
+                        className="mt-1 accent-amber-500"
+                        checked={checked}
+                        onChange={(event) => skiftPunkt(punkt.id, event.target.checked)}
+                      />
+                      <span className="min-w-0 leading-snug">
+                        <span className={`block ${checked ? "line-through opacity-80" : ""}`}>
+                          {punkt.navn}
+                        </span>
+                        {punkt.aarsag ? (
+                          <span
+                            className={`mt-0.5 block text-[11px] ${
+                              checked ? "text-amber-300" : "text-slate-400"
+                            }`}
+                          >
+                            {punkt.aarsag}
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 /** Udspecificering af tids-/besværlighedstillæg — bruges i projektering og arbejdsdokument. */
 export function TidstillægOversigt({ resultat }) {
   const detaljer = Array.isArray(resultat.rundgangTillaegDetaljer)
@@ -241,6 +337,10 @@ export function OpgaveBygger({ tilbud, onChange }) {
       }
       if (nu.manueltTidstillægNote == null) {
         naeste.manueltTidstillægNote = ""
+        aendret = true
+      }
+      if (nu.pakkelisteAfkrydset == null) {
+        naeste.pakkelisteAfkrydset = []
         aendret = true
       }
 
@@ -654,8 +754,9 @@ export function OpgaveBygger({ tilbud, onChange }) {
           )}
         </section>
 
-        <div className="mt-6">
+        <div className="mt-6 grid gap-4">
           <TidstillægOversigt resultat={resultat} />
+          <PakkelisteOversigt resultat={resultat} tilbud={tilbud} onChange={onChange} />
         </div>
       </div>
 
