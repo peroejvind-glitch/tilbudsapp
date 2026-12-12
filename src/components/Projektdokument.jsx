@@ -17,7 +17,27 @@ const datoTekst = new Intl.DateTimeFormat("da-DK", {
 })
 
 const MAX_BILLEDER = 8
-const MAX_BILLEDE_BYTES = 2_500_000
+/** Rå filstørrelse før skalering — telefonfotos er ofte 3–12 MB. */
+const MAX_RAA_BYTES = 20_000_000
+const BILLEDE_ENDINGER = /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i
+
+function nyId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID()
+  }
+  return `img-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function erBilledeFil(fil) {
+  if (fil?.type?.startsWith("image/")) return true
+  return Boolean(fil?.name && BILLEDE_ENDINGER.test(fil.name))
+}
+
+function erHeicFil(fil) {
+  const type = (fil?.type ?? "").toLowerCase()
+  const navn = (fil?.name ?? "").toLowerCase()
+  return type.includes("heic") || type.includes("heif") || /\.heic$|\.heif$/.test(navn)
+}
 
 function dokumentnummer(dato = new Date()) {
   const dele = new Intl.DateTimeFormat("en-CA", {
@@ -77,30 +97,36 @@ function laesBilledeSomDataUrl(fil) {
   })
 }
 
+/**
+ * @returns {Promise<{ dataUrl: string } | { fejl: string }>}
+ */
 async function skalerBillede(dataUrl, maxSide = 1600) {
   return new Promise((resolve) => {
     const img = new Image()
     img.onload = () => {
-      const stoerst = Math.max(img.width, img.height)
-      if (stoerst <= maxSide) {
-        resolve(dataUrl)
+      if (!img.naturalWidth || !img.naturalHeight) {
+        resolve({ fejl: "Billedet kunne ikke afkodes i browseren." })
         return
       }
-      const faktor = maxSide / stoerst
-      const bredde = Math.round(img.width * faktor)
-      const hoejde = Math.round(img.height * faktor)
+      const stoerst = Math.max(img.naturalWidth, img.naturalHeight)
+      const faktor = stoerst > maxSide ? maxSide / stoerst : 1
+      const bredde = Math.max(1, Math.round(img.naturalWidth * faktor))
+      const hoejde = Math.max(1, Math.round(img.naturalHeight * faktor))
       const canvas = document.createElement("canvas")
       canvas.width = bredde
       canvas.height = hoejde
       const ctx = canvas.getContext("2d")
       if (!ctx) {
-        resolve(dataUrl)
+        resolve({ dataUrl })
         return
       }
       ctx.drawImage(img, 0, 0, bredde, hoejde)
-      resolve(canvas.toDataURL("image/jpeg", 0.82))
+      resolve({ dataUrl: canvas.toDataURL("image/jpeg", 0.82) })
     }
-    img.onerror = () => resolve(dataUrl)
+    img.onerror = () =>
+      resolve({
+        fejl: "Billedformatet understøttes ikke (fx HEIC fra iPhone). Brug JPG eller PNG.",
+      })
     img.src = dataUrl
   })
 }
@@ -108,11 +134,15 @@ async function skalerBillede(dataUrl, maxSide = 1600) {
 export function ProjektdokumentPanel({ tilbud, onChange }) {
   const inputRef = useRef(null)
   const [fejl, setFejl] = useState("")
+  const [indlaeser, setIndlaeser] = useState(false)
   const billeder = Array.isArray(tilbud.projektBilleder) ? tilbud.projektBilleder : []
 
   async function tilfoejBilleder(fileList) {
-    const filer = [...(fileList ?? [])].filter((fil) => fil.type.startsWith("image/"))
-    if (filer.length === 0) return
+    const filer = [...(fileList ?? [])].filter(erBilledeFil)
+    if (filer.length === 0) {
+      setFejl("Vælg et billede (JPG, PNG eller WebP).")
+      return
+    }
 
     setFejl("")
     const plads = MAX_BILLEDER - billeder.length
@@ -124,31 +154,57 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
     const valgte = filer.slice(0, plads)
     /** @type {{ id: string, navn: string, dataUrl: string, caption: string }[]} */
     const nye = []
+    /** @type {string[]} */
+    const fejlBeskeder = []
 
-    for (const fil of valgte) {
-      if (fil.size > MAX_BILLEDE_BYTES) {
-        setFejl(`"${fil.name}" er for stort (max ca. 2,5 MB).`)
-        continue
+    setIndlaeser(true)
+    try {
+      for (const fil of valgte) {
+        if (erHeicFil(fil)) {
+          fejlBeskeder.push(
+            `"${fil.name}" er HEIC. Konvertér til JPG i Fotos, eller vælg "Mest kompatible" i kameraet.`,
+          )
+          continue
+        }
+        if (fil.size > MAX_RAA_BYTES) {
+          fejlBeskeder.push(`"${fil.name}" er for stort (max ca. 20 MB).`)
+          continue
+        }
+        try {
+          const raa = await laesBilledeSomDataUrl(fil)
+          const resultat = await skalerBillede(raa)
+          if ("fejl" in resultat) {
+            fejlBeskeder.push(`"${fil.name}": ${resultat.fejl}`)
+            continue
+          }
+          nye.push({
+            id: nyId(),
+            navn: fil.name,
+            dataUrl: resultat.dataUrl,
+            caption: "",
+          })
+        } catch (error) {
+          fejlBeskeder.push(
+            `"${fil.name}" kunne ikke indlæses${error instanceof Error ? `: ${error.message}` : "."}`,
+          )
+        }
       }
-      try {
-        const raa = await laesBilledeSomDataUrl(fil)
-        const dataUrl = await skalerBillede(raa)
-        nye.push({
-          id: crypto.randomUUID(),
-          navn: fil.name,
-          dataUrl,
-          caption: "",
-        })
-      } catch {
-        setFejl(`Kunne ikke indlæse "${fil.name}".`)
+
+      if (nye.length > 0) {
+        onChange((nu) => ({
+          ...nu,
+          projektBilleder: [
+            ...(Array.isArray(nu.projektBilleder) ? nu.projektBilleder : []),
+            ...nye,
+          ],
+        }))
       }
+      if (fejlBeskeder.length > 0) {
+        setFejl(fejlBeskeder.join(" "))
+      }
+    } finally {
+      setIndlaeser(false)
     }
-
-    if (nye.length === 0) return
-    onChange((nu) => ({
-      ...nu,
-      projektBilleder: [...(Array.isArray(nu.projektBilleder) ? nu.projektBilleder : []), ...nye],
-    }))
   }
 
   function fjernBillede(id) {
@@ -231,12 +287,14 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
             Fotos til dokumentet
           </h2>
           <p className="mt-1 text-xs text-cream/65">
-            Tavle, føringsveje, adgangsforhold m.m. Max {MAX_BILLEDER} billeder.
+            Tavle, føringsveje, adgangsforhold m.m. JPG/PNG/WebP — max {MAX_BILLEDER} billeder.
+            Store telefonfotos skaleres automatisk.
           </p>
           <input
             ref={inputRef}
+            id="projekt-billeder"
             type="file"
-            accept="image/*"
+            accept="image/*,.jpg,.jpeg,.png,.webp,.gif"
             multiple
             className="sr-only"
             onChange={(event) => {
@@ -246,12 +304,17 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
           />
           <button
             type="button"
-            className="mt-3 w-full rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:border-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+            className="mt-3 w-full rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:border-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-wait disabled:opacity-60"
+            disabled={indlaeser}
             onClick={() => inputRef.current?.click()}
           >
-            Tilføj billeder
+            {indlaeser ? "Indlæser billeder…" : "Tilføj billeder"}
           </button>
-          {fejl ? <p className="mt-2 text-xs text-copper">{fejl}</p> : null}
+          {fejl ? (
+            <p className="mt-2 rounded-md border border-copper/50 bg-copper/15 px-3 py-2 text-sm text-cream" role="alert">
+              {fejl}
+            </p>
+          ) : null}
 
           {billeder.length > 0 ? (
             <ul className="mt-3 grid gap-3">
