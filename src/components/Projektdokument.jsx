@@ -228,15 +228,17 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Projektdokument-styring"
-      className="no-print flex min-h-0 w-full flex-col bg-bench text-cream"
+      className="no-print flex min-h-0 w-full flex-col border-r border-slate-200 bg-white text-slate-900"
     >
       <div className="panel-scroll min-h-0 flex-1 px-5 py-6">
         <header className="mb-6">
-          <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">
+          <p className="text-xs font-semibold tracking-[0.16em] text-amber-600 uppercase">
             Arbejdsdokument
           </p>
-          <h1 className="mt-1 font-serif text-4xl text-cream">Projektdokument</h1>
-          <p className="mt-2 text-sm text-cream/75">
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
+            Projektdokument
+          </h1>
+          <p className="mt-2 text-sm text-slate-500">
             Samler rundgang, omfang, materialer, ca. tid/pris og fotos til et printbart ark, du kan
             tage med på opgaven.
           </p>
@@ -244,22 +246,25 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
 
         <button
           type="button"
-          className="w-full rounded-md bg-copper px-4 py-3 text-sm font-semibold text-cream hover:bg-copper/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+          className="w-full rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-amber-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
           onClick={() => window.print()}
         >
           Udskriv / gem som PDF
         </button>
 
-        <section className="mt-6" aria-labelledby="dok-kunde-titel">
-          <h2 id="dok-kunde-titel" className="text-sm font-semibold text-cream">
+        <section
+          className="mt-5 rounded-xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm"
+          aria-labelledby="dok-kunde-titel"
+        >
+          <h2 id="dok-kunde-titel" className="text-sm font-semibold text-slate-900">
             Kunde på dokumentet
           </h2>
           <div className="mt-3 grid gap-3">
-            <label className="block text-xs text-cream/70" htmlFor="kundenavn-dok">
+            <label className="block text-xs font-medium text-slate-500" htmlFor="kundenavn-dok">
               Kundenavn
               <input
                 id="kundenavn-dok"
-                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                 value={tilbud.kundenavn}
                 placeholder="Valgfrit"
                 onChange={(event) =>
@@ -267,11 +272,11 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
                 }
               />
             </label>
-            <label className="block text-xs text-cream/70" htmlFor="adresse-dok">
+            <label className="block text-xs font-medium text-slate-500" htmlFor="adresse-dok">
               Opgaveadresse
               <input
                 id="adresse-dok"
-                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                 value={tilbud.adresse}
                 placeholder="Valgfrit"
                 onChange={(event) =>
@@ -282,11 +287,14 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
           </div>
         </section>
 
-        <section className="mt-6" aria-labelledby="fotos-titel">
-          <h2 id="fotos-titel" className="text-sm font-semibold text-cream">
+        <section
+          className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          aria-labelledby="fotos-titel"
+        >
+          <h2 id="fotos-titel" className="text-sm font-semibold text-slate-900">
             Fotos til dokumentet
           </h2>
-          <p className="mt-1 text-xs text-cream/65">
+          <p className="mt-1 text-xs text-slate-500">
             Tavle, føringsveje, adgangsforhold m.m. JPG/PNG/WebP — max {MAX_BILLEDER} billeder.
             Store telefonfotos skaleres automatisk.
           </p>
@@ -304,14 +312,17 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
           />
           <button
             type="button"
-            className="mt-3 w-full rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:border-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-wait disabled:opacity-60"
+            className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 hover:border-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-wait disabled:opacity-60"
             disabled={indlaeser}
             onClick={() => inputRef.current?.click()}
           >
             {indlaeser ? "Indlæser billeder…" : "Tilføj billeder"}
           </button>
           {fejl ? (
-            <p className="mt-2 rounded-md border border-copper/50 bg-copper/15 px-3 py-2 text-sm text-cream" role="alert">
+            <p
+              className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+              role="alert"
+            >
               {fejl}
             </p>
           ) : null}
@@ -319,17 +330,20 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
           {billeder.length > 0 ? (
             <ul className="mt-3 grid gap-3">
               {billeder.map((billede) => (
-                <li key={billede.id} className="rounded-md bg-bench-raised p-2">
+                <li key={billede.id} className="rounded-xl border border-slate-200 bg-slate-50 p-2">
                   <img
                     src={billede.dataUrl}
                     alt={billede.caption || billede.navn}
-                    className="h-28 w-full rounded object-cover"
+                    className="h-28 w-full rounded-lg object-cover"
                   />
-                  <label className="mt-2 block text-xs text-cream/70" htmlFor={`cap-${billede.id}`}>
+                  <label
+                    className="mt-2 block text-xs font-medium text-slate-500"
+                    htmlFor={`cap-${billede.id}`}
+                  >
                     Billedtekst
                     <input
                       id={`cap-${billede.id}`}
-                      className="mt-1 w-full rounded-md bg-cream px-2 py-1.5 text-sm text-ink outline-none"
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                       value={billede.caption}
                       placeholder={billede.navn}
                       onChange={(event) => opdaterCaption(billede.id, event.target.value)}
@@ -337,7 +351,7 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
                   </label>
                   <button
                     type="button"
-                    className="mt-2 text-xs font-semibold text-copper hover:text-cream"
+                    className="mt-2 text-xs font-semibold text-amber-700 hover:text-slate-900"
                     onClick={() => fjernBillede(billede.id)}
                   >
                     Fjern
@@ -346,7 +360,7 @@ export function ProjektdokumentPanel({ tilbud, onChange }) {
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-cream/65">Ingen fotos endnu.</p>
+            <p className="mt-3 text-sm text-slate-500">Ingen fotos endnu.</p>
           )}
         </section>
       </div>
@@ -379,12 +393,12 @@ export function ProjektdokumentVisning({ tilbud }) {
   return (
     <section
       aria-label="Projektdokument"
-      className="quote-panel panel-scroll min-h-0 min-w-0 bg-desk"
+      className="quote-panel panel-scroll min-h-0 min-w-0 bg-slate-100"
     >
-      <div className="no-print sticky top-0 z-10 flex justify-end border-b border-line/80 bg-desk/95 px-4 py-3 backdrop-blur sm:px-8">
+      <div className="no-print sticky top-0 z-10 flex justify-end border-b border-slate-200 bg-slate-100/95 px-4 py-3 backdrop-blur sm:px-8">
         <button
           type="button"
-          className="rounded-full bg-copper px-5 py-2.5 text-sm font-semibold text-cream hover:bg-bench focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+          className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
           onClick={() => window.print()}
         >
           Udskriv / gem som PDF
@@ -392,17 +406,22 @@ export function ProjektdokumentVisning({ tilbud }) {
       </div>
 
       <div className="px-4 py-6 sm:px-8 sm:py-8">
-        <article className="sheet mx-auto max-w-3xl rounded-md border border-line bg-sheet px-5 py-7 shadow-[0_18px_50px_rgba(28,25,21,0.12)] sm:px-10 sm:py-10">
-          <header className="border-t-4 border-copper pt-5">
-            <p className="text-xs font-semibold tracking-[0.16em] text-copper uppercase">
+        <article className="sheet mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white px-5 py-7 shadow-sm sm:px-10 sm:py-10">
+          <div className="flex h-1.5 overflow-hidden rounded-full">
+            <span className="w-3/4 bg-slate-900" />
+            <span className="w-1/4 bg-amber-500" />
+          </div>
+
+          <header className="mt-5 border-t border-slate-100 pt-5">
+            <p className="text-xs font-semibold tracking-[0.16em] text-amber-600 uppercase">
               Internt arbejdsdokument
             </p>
             <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-              <h2 className="font-serif text-4xl leading-none text-ink sm:text-5xl">
+              <h2 className="text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl">
                 Projektdokument
               </h2>
-              <p className="text-right text-sm text-muted">
-                {nummer}
+              <p className="text-right text-sm text-slate-500">
+                <span className="font-medium tabular-nums text-slate-900">{nummer}</span>
                 <span className="mt-1 block">{datoTekst.format(stempel)}</span>
               </p>
             </div>
@@ -410,68 +429,76 @@ export function ProjektdokumentVisning({ tilbud }) {
 
           <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-xs text-muted">Kunde</dt>
-              <dd>{kundenavn || "—"}</dd>
+              <dt className="text-xs font-medium text-slate-500">Kunde</dt>
+              <dd className="text-slate-900">{kundenavn || "—"}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted">Adresse</dt>
-              <dd>{adresse || "—"}</dd>
+              <dt className="text-xs font-medium text-slate-500">Adresse</dt>
+              <dd className="text-slate-900">{adresse || "—"}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted">Besværlighed</dt>
+              <dt className="text-xs font-medium text-slate-500">Besværlighed</dt>
               <dd>
-                {besvaerlighed.navn} (×{besvaerlighed.faktor.toLocaleString("da-DK")})
+                <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                  {besvaerlighed.navn} · ×{besvaerlighed.faktor.toLocaleString("da-DK")}
+                </span>
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted">Formål</dt>
-              <dd>Printes og tages med på opgaven</dd>
+              <dt className="text-xs font-medium text-slate-500">Formål</dt>
+              <dd className="text-slate-900">Printes og tages med på opgaven</dd>
             </div>
           </dl>
 
           <section className="mt-8" aria-labelledby="dok-overblik">
-            <h3 id="dok-overblik" className="font-serif text-2xl text-ink">
+            <h3 id="dok-overblik" className="text-xl font-semibold tracking-tight text-slate-900">
               Overblik
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-md border border-line px-3 py-3">
-                <p className="text-[11px] tracking-wide text-muted uppercase">Ca. tid</p>
-                <p className="mt-1 font-serif text-2xl text-ink">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                  Ca. tid
+                </p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
                   {tal.format(resultat.samledeTimer)} t
                 </p>
-                <p className="text-sm text-muted">
+                <p className="text-sm text-slate-500 tabular-nums">
                   ca. {tal.format(resultat.estimeretArbejdsdage)} arbejdsdage
                 </p>
               </div>
-              <div className="rounded-md border border-line px-3 py-3">
-                <p className="text-[11px] tracking-wide text-muted uppercase">Materialer (indkøb)</p>
-                <p className="mt-1 font-serif text-2xl text-ink">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                  Materialer (indkøb)
+                </p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
                   {kroner.format(resultat.materialeKostpris)}
                 </p>
               </div>
-              <div className="rounded-md border border-line px-3 py-3">
-                <p className="text-[11px] tracking-wide text-muted uppercase">Ca. salgspris</p>
-                <p className="mt-1 font-serif text-2xl text-ink">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
+                <p className="text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
+                  Ca. salgspris
+                </p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-950">
                   {kroner.format(resultat.totalInklMoms)}
                 </p>
-                <p className="text-sm text-muted">inkl. moms</p>
+                <p className="text-sm text-amber-800/80">inkl. moms</p>
               </div>
             </div>
           </section>
 
           <section className="mt-8" aria-labelledby="dok-omfang">
-            <h3 id="dok-omfang" className="font-serif text-2xl text-ink">
+            <h3 id="dok-omfang" className="text-xl font-semibold tracking-tight text-slate-900">
               Omfang — hvad skal laves
             </h3>
             {linjer.length > 0 || tilvalg.length > 0 ? (
               <ul className="mt-3 grid gap-3">
                 {[...linjer, ...tilvalg].map((linje) => (
-                  <li key={linje.id} className="border-b border-line pb-3">
-                    <p className="font-semibold text-ink">
+                  <li key={linje.id} className="border-b border-slate-200 pb-3">
+                    <p className="font-semibold text-slate-900">
                       {linje.navn || "Fritekstlinje"}
                       {linje.monteringsMetodeNavn ? ` (${linje.monteringsMetodeNavn})` : ""}
                     </p>
-                    <p className="mt-1 text-sm text-muted">
+                    <p className="mt-1 text-sm text-slate-500 tabular-nums">
                       {antalTekst(linje.antal, linje.enhed)} · {tal.format(linje.timer)} t
                       {linje.beskrivelse ? ` · ${linje.beskrivelse}` : ""}
                     </p>
@@ -479,20 +506,20 @@ export function ProjektdokumentVisning({ tilbud }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-muted">
+              <p className="mt-3 text-sm text-slate-500">
                 Ingen opgavelinjer endnu. Tilføj dem i projekteringsfasen.
               </p>
             )}
           </section>
 
           <section className="mt-8" aria-labelledby="dok-materialer">
-            <h3 id="dok-materialer" className="font-serif text-2xl text-ink">
+            <h3 id="dok-materialer" className="text-xl font-semibold tracking-tight text-slate-900">
               Materialer til bestilling
             </h3>
             {materialer.length > 0 ? (
               <table className="mt-3 w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-ink text-[11px] tracking-wide text-muted uppercase">
+                  <tr className="border-b-2 border-slate-900 text-[11px] tracking-wide text-slate-500 uppercase">
                     <th className="py-2 pr-2 font-semibold">Vare</th>
                     <th className="py-2 pr-2 font-semibold">Antal</th>
                     <th className="py-2 text-right font-semibold">Kostpris/enh.</th>
@@ -500,29 +527,36 @@ export function ProjektdokumentVisning({ tilbud }) {
                 </thead>
                 <tbody>
                   {materialer.map((post) => (
-                    <tr key={`${post.navn}-${post.enhed}-${post.kostpris}`} className="border-b border-line">
-                      <td className="py-2 pr-2 font-semibold">{post.navn}</td>
-                      <td className="py-2 pr-2">{antalTekst(post.antal, post.enhed)}</td>
-                      <td className="py-2 text-right tabular-nums">{kroner.format(post.kostpris)}</td>
+                    <tr
+                      key={`${post.navn}-${post.enhed}-${post.kostpris}`}
+                      className="border-b border-slate-200"
+                    >
+                      <td className="py-2 pr-2 font-semibold text-slate-900">{post.navn}</td>
+                      <td className="py-2 pr-2 tabular-nums">
+                        {antalTekst(post.antal, post.enhed)}
+                      </td>
+                      <td className="py-2 text-right tabular-nums">
+                        {kroner.format(post.kostpris)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             ) : (
-              <p className="mt-3 text-sm text-muted">Ingen materialer at bestille endnu.</p>
+              <p className="mt-3 text-sm text-slate-500">Ingen materialer at bestille endnu.</p>
             )}
           </section>
 
           <section className="mt-8" aria-labelledby="dok-rundgang">
-            <h3 id="dok-rundgang" className="font-serif text-2xl text-ink">
+            <h3 id="dok-rundgang" className="text-xl font-semibold tracking-tight text-slate-900">
               Rundgang — afkrydset på stedet
             </h3>
             {rundgangGrupper.length > 0 ? (
               <div className="mt-3 grid gap-4">
                 {rundgangGrupper.map(([kategori, punkter]) => (
                   <div key={kategori}>
-                    <p className="text-sm font-semibold text-ink">{kategori}</p>
-                    <ul className="mt-1 grid gap-1 text-sm text-muted">
+                    <p className="text-sm font-semibold text-slate-900">{kategori}</p>
+                    <ul className="mt-1 grid gap-1 text-sm text-slate-600">
                       {punkter.map((punkt) => (
                         <li key={punkt.id}>• {punkt.tekst}</li>
                       ))}
@@ -531,19 +565,21 @@ export function ProjektdokumentVisning({ tilbud }) {
                 ))}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-muted">Ingen punkter afkrydset i rundgangen.</p>
+              <p className="mt-3 text-sm text-slate-500">Ingen punkter afkrydset i rundgangen.</p>
             )}
             {noter ? (
-              <div className="mt-4 rounded-md border border-line bg-desk/40 px-3 py-3">
-                <p className="text-xs tracking-wide text-muted uppercase">Besigtigelsesnoter</p>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{noter}</p>
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  Besigtigelsesnoter
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-slate-900">{noter}</p>
               </div>
             ) : null}
           </section>
 
           {billeder.length > 0 ? (
             <section className="mt-8" aria-labelledby="dok-fotos">
-              <h3 id="dok-fotos" className="font-serif text-2xl text-ink">
+              <h3 id="dok-fotos" className="text-xl font-semibold tracking-tight text-slate-900">
                 Fotos
               </h3>
               <ul className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -552,9 +588,9 @@ export function ProjektdokumentVisning({ tilbud }) {
                     <img
                       src={billede.dataUrl}
                       alt={billede.caption || billede.navn}
-                      className="w-full rounded-md border border-line object-cover"
+                      className="w-full rounded-xl border border-slate-200 object-cover"
                     />
-                    <p className="mt-1 text-sm text-muted">
+                    <p className="mt-1 text-sm text-slate-500">
                       {billede.caption || billede.navn}
                     </p>
                   </li>
@@ -563,7 +599,7 @@ export function ProjektdokumentVisning({ tilbud }) {
             </section>
           ) : null}
 
-          <p className="mt-8 text-xs leading-relaxed text-muted">
+          <p className="mt-8 text-xs leading-relaxed text-slate-500">
             Internt dokument. Bruges til planlægning, materialebestilling og ca.-pris/tid til kunden.
             Kundetilbuddet udskrives separat i salgsfasen.
           </p>

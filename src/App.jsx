@@ -20,6 +20,19 @@ const tal = new Intl.NumberFormat("da-DK", {
 
 const RABAT_HURTIGKNAPPER = [0, 5, 10, 15]
 
+function LynIkon({ className = "h-5 w-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M13.2 2.1 4.8 13.4c-.35.47-.01 1.13.58 1.13h5.02l-1.3 7.37c-.14.8.9 1.25 1.4.6l8.4-11.3c.35-.47.01-1.13-.58-1.13h-5.02l1.3-7.37c.14-.8-.9-1.25-1.4-.6Z" />
+    </svg>
+  )
+}
+
 function SalgsPanel({ tilbud, onChange }) {
   function saetFelt(felt, vaerdi) {
     onChange((nu) => ({ ...nu, [felt]: vaerdi }))
@@ -30,28 +43,35 @@ function SalgsPanel({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Salgsfase"
-      className="no-print flex min-h-0 w-full flex-col bg-bench text-cream"
+      className="no-print flex min-h-0 w-full flex-col border-r border-slate-200 bg-white text-slate-900"
     >
       <div className="panel-scroll min-h-0 flex-1 px-5 py-6">
         <header className="mb-6">
-          <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Salgsfase</p>
-          <h1 className="mt-1 font-serif text-4xl text-cream">Tilbud & rabat</h1>
-          <p className="mt-2 text-sm text-cream/75">
+          <p className="text-xs font-semibold tracking-[0.16em] text-amber-600 uppercase">
+            Salgsfase
+          </p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
+            Tilbud & rabat
+          </h1>
+          <p className="mt-2 text-sm text-slate-500">
             Her sætter du avance og rabat til kunden. Tid og ca.-pris er allerede bygget i
             projekteringen.
           </p>
         </header>
 
-        <section aria-labelledby="kunde-salg-titel">
-          <h2 id="kunde-salg-titel" className="text-sm font-semibold text-cream">
+        <section
+          aria-labelledby="kunde-salg-titel"
+          className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm"
+        >
+          <h2 id="kunde-salg-titel" className="text-sm font-semibold text-slate-900">
             Kunde
           </h2>
           <div className="mt-3 grid gap-3">
-            <label className="block text-xs text-cream/70" htmlFor="kundenavn-salg">
+            <label className="block text-xs font-medium text-slate-500" htmlFor="kundenavn-salg">
               Kundenavn
               <input
                 id="kundenavn-salg"
-                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                 autoComplete="name"
                 lang="da"
                 spellCheck={false}
@@ -60,11 +80,11 @@ function SalgsPanel({ tilbud, onChange }) {
                 onChange={(event) => saetFelt("kundenavn", event.target.value)}
               />
             </label>
-            <label className="block text-xs text-cream/70" htmlFor="adresse-salg">
+            <label className="block text-xs font-medium text-slate-500" htmlFor="adresse-salg">
               Opgaveadresse
               <input
                 id="adresse-salg"
-                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                 autoComplete="street-address"
                 lang="da"
                 spellCheck={false}
@@ -76,28 +96,31 @@ function SalgsPanel({ tilbud, onChange }) {
           </div>
         </section>
 
-        <section className="mt-6" aria-labelledby="salg-kontrol-titel">
-          <h2 id="salg-kontrol-titel" className="text-sm font-semibold text-cream">
+        <section
+          className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          aria-labelledby="salg-kontrol-titel"
+        >
+          <h2 id="salg-kontrol-titel" className="text-sm font-semibold text-slate-900">
             Kontrolpanel
           </h2>
 
-          <label className="mt-3 block text-xs text-cream/70" htmlFor="avance-salg">
+          <label className="mt-3 block text-xs font-medium text-slate-500" htmlFor="avance-salg">
             Materialeavance
-            <span className="mt-1 flex items-center gap-2 rounded-md bg-cream px-3 py-2 text-ink">
+            <span className="mt-1 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900">
               <input
                 id="avance-salg"
-                className="w-full bg-transparent text-sm outline-none"
+                className="w-full bg-transparent text-sm tabular-nums outline-none"
                 inputMode="decimal"
                 autoComplete="off"
                 value={tilbud.avanceProcent}
                 onChange={(event) => saetFelt("avanceProcent", event.target.value)}
               />
-              <span className="shrink-0 text-xs text-muted">%</span>
+              <span className="shrink-0 text-xs text-slate-400">%</span>
             </span>
           </label>
 
           <div className="mt-4">
-            <p className="text-xs text-cream/70">Rabat</p>
+            <p className="text-xs font-medium text-slate-500">Rabat</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {RABAT_HURTIGKNAPPER.map((procent) => {
                 const aktiv = Number(rabatProcent) === procent
@@ -105,10 +128,10 @@ function SalgsPanel({ tilbud, onChange }) {
                   <button
                     key={procent}
                     type="button"
-                    className={`rounded-md px-3 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
+                    className={`rounded-lg px-3 py-1.5 text-sm font-semibold tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
                       aktiv
-                        ? "bg-copper text-cream"
-                        : "border border-white/20 text-cream/85 hover:border-copper"
+                        ? "bg-slate-900 text-white"
+                        : "border border-slate-200 bg-white text-slate-700 hover:border-amber-400"
                     }`}
                     onClick={() => saetFelt("rabatProcent", procent)}
                   >
@@ -117,36 +140,41 @@ function SalgsPanel({ tilbud, onChange }) {
                 )
               })}
             </div>
-            <label className="mt-3 block text-xs text-cream/70" htmlFor="rabat-fri">
+            <label className="mt-3 block text-xs font-medium text-slate-500" htmlFor="rabat-fri">
               Eller frit felt
-              <span className="mt-1 flex items-center gap-2 rounded-md bg-cream px-3 py-2 text-ink">
+              <span className="mt-1 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900">
                 <input
                   id="rabat-fri"
-                  className="w-full bg-transparent text-sm outline-none"
+                  className="w-full bg-transparent text-sm tabular-nums outline-none"
                   inputMode="decimal"
                   autoComplete="off"
                   value={rabatProcent}
                   onChange={(event) => saetFelt("rabatProcent", event.target.value)}
                 />
-                <span className="shrink-0 text-xs text-muted">%</span>
+                <span className="shrink-0 text-xs text-slate-400">%</span>
               </span>
             </label>
+            {Number(rabatProcent) > 0 ? (
+              <span className="mt-3 inline-flex rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                Rabat aktiv · {tal.format(Number(rabatProcent))} %
+              </span>
+            ) : null}
           </div>
 
           <label
-            className="mt-5 flex items-start gap-3 rounded-md bg-bench-raised px-3 py-3 text-sm text-cream/90"
+            className="mt-5 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-800"
             htmlFor="vis-ca-pris"
           >
             <input
               id="vis-ca-pris"
               type="checkbox"
-              className="mt-1 accent-copper"
+              className="mt-1 accent-amber-500"
               checked={Boolean(tilbud.visCaPris)}
               onChange={(event) => saetFelt("visCaPris", event.target.checked)}
             />
             <span>
               Vis som uforpligtende ca.-pris &amp; tidsoverslag
-              <span className="mt-1 block text-xs text-cream/60">
+              <span className="mt-1 block text-xs text-slate-500">
                 Kunden ser et prisinterval (±10 %) og forventet varighed i arbejdsdage.
               </span>
             </span>
@@ -164,32 +192,38 @@ function Overblikskort({ tilbud }) {
   return (
     <section
       aria-label="Internt overblik"
-      className="no-print shrink-0 border-b border-line bg-sheet px-4 py-2.5 sm:px-6"
+      className="no-print shrink-0 border-b border-slate-200 bg-white px-4 py-3 sm:px-6"
     >
       <div className="mx-auto max-w-6xl">
-        <p className="mb-2 text-xs text-muted">
+        <p className="mb-2 text-xs text-slate-500">
           Overblik over opgaven — tid, materialer og ca.-pris. Samles i projektdokumentet til print.
           {!harLinjer ? " Tilføj opgaver til højre for at få tal her." : null}
         </p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
-            <p className="text-[11px] tracking-wide text-muted uppercase">Ca. tid</p>
-            <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 shadow-sm">
+            <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              Ca. tid
+            </p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
               {tal.format(resultat.samledeTimer)} t
-              <span className="ml-2 text-sm font-sans text-muted">
+              <span className="ml-2 text-sm font-medium text-slate-500">
                 · ca. {tal.format(resultat.estimeretArbejdsdage)} dage
               </span>
             </p>
           </div>
-          <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
-            <p className="text-[11px] tracking-wide text-muted uppercase">Materialer (indkøb)</p>
-            <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 shadow-sm">
+            <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              Materialer (indkøb)
+            </p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
               {kroner.format(resultat.materialeKostpris)}
             </p>
           </div>
-          <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
-            <p className="text-[11px] tracking-wide text-muted uppercase">Ca. salgspris inkl. moms</p>
-            <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm">
+            <p className="text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
+              Ca. salgspris inkl. moms
+            </p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
               {kroner.format(resultat.totalInklMoms)}
             </p>
           </div>
@@ -241,33 +275,41 @@ export default function App() {
   ]
 
   return (
-    <div className="app-shell app-shell-locked flex min-h-screen flex-col bg-desk text-ink">
-      <nav
-        aria-label="Arbejdsfase"
-        className="no-print shrink-0 border-b border-line bg-sheet px-4 py-2.5 sm:px-6"
-      >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
-          <p className="mr-2 text-xs font-semibold tracking-[0.16em] text-copper uppercase">
-            Fase
-          </p>
-          {faseKnapper.map((knap) => (
-            <button
-              key={knap.id}
-              type="button"
-              className={`rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
-                fase === knap.id
-                  ? "bg-bench text-cream"
-                  : "border border-line bg-desk text-ink hover:border-copper"
-              }`}
-              aria-pressed={fase === knap.id}
-              onClick={() => setFase(knap.id)}
-            >
-              {knap.titel}
-              <span className="mt-0.5 block text-xs font-normal opacity-80">{knap.under}</span>
-            </button>
-          ))}
+    <div className="app-shell app-shell-locked flex min-h-screen flex-col bg-slate-100 text-slate-900">
+      <header className="no-print shrink-0 border-b border-slate-800 bg-slate-900 text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+          <div className="mr-2 flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 ring-1 ring-slate-700">
+              <LynIkon className="h-5 w-5 text-amber-400" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold tracking-tight text-white">Eltilbud</p>
+              <p className="text-[11px] text-slate-400">Tilbudsberegner til el-opgaver</p>
+            </div>
+          </div>
+
+          <nav aria-label="Arbejdsfase" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
+            {faseKnapper.map((knap) => (
+              <button
+                key={knap.id}
+                type="button"
+                className={`rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold sm:px-3.5 sm:py-2 sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
+                  fase === knap.id
+                    ? "bg-white text-slate-900"
+                    : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                }`}
+                aria-pressed={fase === knap.id}
+                onClick={() => setFase(knap.id)}
+              >
+                {knap.titel}
+                <span className="mt-0.5 hidden text-xs font-normal opacity-75 sm:block">
+                  {knap.under}
+                </span>
+              </button>
+            ))}
+          </nav>
         </div>
-      </nav>
+      </header>
 
       {fase === "projektering" ? (
         <div className="flex min-h-0 flex-1 flex-col">

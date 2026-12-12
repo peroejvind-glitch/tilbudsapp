@@ -53,34 +53,36 @@ export function RundgangTjekliste({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Rundgangs-tjekliste"
-      className="no-print flex min-h-0 w-full flex-col border-b border-white/10 bg-bench-raised text-cream lg:border-b-0 lg:border-r"
+      className="no-print flex min-h-0 w-full flex-col border-b border-slate-200 bg-white text-slate-900 lg:border-r lg:border-b-0"
     >
-      <div className="shrink-0 border-b border-white/10 px-5 py-4">
+      <div className="shrink-0 border-b border-slate-200 px-5 py-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">
+            <p className="text-xs font-semibold tracking-[0.16em] text-amber-600 uppercase">
               Besigtigelse
             </p>
-            <h2 className="mt-1 font-serif text-2xl text-cream sm:text-3xl">Rundgang</h2>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+              Rundgang
+            </h2>
           </div>
           <button
             type="button"
-            className="shrink-0 rounded-md border border-white/20 px-2.5 py-1.5 text-xs font-semibold text-cream/80 hover:border-copper hover:text-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-default disabled:opacity-40"
+            className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-amber-400 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-default disabled:opacity-40"
             disabled={antalAfkrydset === 0 && !noter.trim()}
             onClick={nulstilRundgang}
           >
             Nulstil
           </button>
         </div>
-        <p className="mt-2 text-sm text-cream/75">
+        <p className="mt-2 text-sm text-slate-500">
           Afkryds på stedet. Punkter og noter kommer med i projektdokumentet, som du kan printe og
           tage med på opgaven. Tid, materialer og ca.-pris kommer fra linjerne til højre.
         </p>
-        <p className="mt-2 text-xs text-cream/65" aria-live="polite">
+        <p className="mt-2 text-xs font-medium text-slate-500 tabular-nums" aria-live="polite">
           {antalAfkrydset} af {totalPunkter} punkter
         </p>
         <div
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-bench"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={totalPunkter}
@@ -88,7 +90,7 @@ export function RundgangTjekliste({ tilbud, onChange }) {
           aria-label="Fremdrift på rundgang"
         >
           <div
-            className="h-full rounded-full bg-copper transition-[width] duration-200"
+            className="h-full rounded-full bg-amber-500 transition-[width] duration-200"
             style={{
               width: `${totalPunkter === 0 ? 0 : (antalAfkrydset / totalPunkter) * 100}%`,
             }}
@@ -96,9 +98,11 @@ export function RundgangTjekliste({ tilbud, onChange }) {
         </div>
 
         {harForslag ? (
-          <div className="mt-3 rounded-md border border-copper/35 bg-bench px-3 py-2">
-            <p className="text-[11px] tracking-wide text-cream/60 uppercase">Forslag fra rundgang</p>
-            <p className="mt-1 text-xs text-cream/80">
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+            <p className="text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
+              Forslag fra rundgang
+            </p>
+            <p className="mt-1 text-xs text-amber-900/80">
               {[
                 manglerServicevogn ? "servicevogn/kørsel" : null,
                 manglerSlutkontrol ? "lovpligtig slutkontrol" : null,
@@ -108,7 +112,7 @@ export function RundgangTjekliste({ tilbud, onChange }) {
             </p>
             <button
               type="button"
-              className="mt-2 w-full rounded-md bg-copper px-3 py-1.5 text-xs font-semibold text-cream hover:bg-copper/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+              className="mt-2 w-full rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
               onClick={anvendTilvalg}
             >
               Tilføj til opgaven
@@ -117,37 +121,44 @@ export function RundgangTjekliste({ tilbud, onChange }) {
         ) : null}
       </div>
 
-      <div className="panel-scroll min-h-0 flex-1 px-5 py-4 pb-10">
-        <div className="grid gap-5">
+      <div className="panel-scroll min-h-0 flex-1 bg-slate-50/60 px-5 py-4 pb-10">
+        <div className="grid gap-4">
           {grupper.map(([kategori, punkter]) => {
             const kategoriAfkrydset = punkter.filter((punkt) => afkrydset.includes(punkt.id)).length
             return (
-              <section key={kategori} aria-labelledby={`rundgang-${kategori}`}>
+              <section
+                key={kategori}
+                aria-labelledby={`rundgang-${kategori}`}
+                className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+              >
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 id={`rundgang-${kategori}`} className="text-sm font-semibold text-cream">
+                  <h3
+                    id={`rundgang-${kategori}`}
+                    className="text-sm font-semibold text-slate-900"
+                  >
                     {kategori}
                   </h3>
-                  <p className="shrink-0 text-xs text-cream/55">
+                  <p className="shrink-0 text-xs font-medium text-slate-400 tabular-nums">
                     {kategoriAfkrydset}/{punkter.length}
                   </p>
                 </div>
-                <ul className="mt-2 grid gap-2">
+                <ul className="mt-2 grid gap-1.5">
                   {punkter.map((punkt) => {
                     const checked = afkrydset.includes(punkt.id)
                     return (
                       <li key={punkt.id}>
                         <label
-                          className={`flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 text-sm ${
+                          className={`flex cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 text-sm ${
                             checked
-                              ? "bg-cream/15 text-cream"
-                              : "bg-bench/60 text-cream/85 hover:bg-cream/10"
+                              ? "bg-slate-900 text-white"
+                              : "bg-slate-50 text-slate-700 hover:bg-slate-100"
                           }`}
                           htmlFor={`tjek-${punkt.id}`}
                         >
                           <input
                             id={`tjek-${punkt.id}`}
                             type="checkbox"
-                            className="mt-1 accent-copper"
+                            className="mt-1 accent-amber-500"
                             checked={checked}
                             onChange={(event) => skiftPunkt(punkt.id, event.target.checked)}
                           />
@@ -162,11 +173,14 @@ export function RundgangTjekliste({ tilbud, onChange }) {
           })}
         </div>
 
-        <label className="mt-6 block text-xs text-cream/70" htmlFor="rundgangs-noter">
+        <label
+          className="mt-5 block rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium text-slate-500 shadow-sm"
+          htmlFor="rundgangs-noter"
+        >
           Interne besigtigelsesnoter
           <textarea
             id="rundgangs-noter"
-            className="mt-1 min-h-28 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+            className="mt-1 min-h-28 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
             lang="da"
             placeholder='F.eks. "Husk lang stige til opgang. Tavle i kælder bag låst dør."'
             value={noter}
