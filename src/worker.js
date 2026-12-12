@@ -1,11 +1,13 @@
 /**
- * Cloudflare Worker entrypoint: /api/sager* → D1, alt andet → Static Assets (Vite).
+ * Cloudflare Worker entrypoint:
+ * /api/login → adgangskontrol, /api/sager* → D1, /api/transskriber|/api/opsummer-log → AI,
+ * alt andet → Static Assets (Vite).
  */
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, x-app-pin",
+  "Access-Control-Allow-Headers": "Content-Type, x-app-password",
 }
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -40,20 +42,55 @@ async function ensureSagerTable(db) {
 }
 
 /**
- * Tillad adgang hvis APP_PIN ikke er sat. Ellers kræves matchende x-app-pin.
+ * Forventet adgangskode: APP_PASSWORD med fallback til APP_PIN.
+ * @param {Env} env
+ * @returns {string|null}
+ */
+function forventetAdgangskode(env) {
+  const fraPassword = env?.APP_PASSWORD
+  if (fraPassword != null && String(fraPassword).trim() !== "") {
+    return String(fraPassword)
+  }
+  const fraPin = env?.APP_PIN
+  if (fraPin != null && String(fraPin).trim() !== "") {
+    return String(fraPin)
+  }
+  return null
+}
+
+/**
+ * Kræv matchende x-app-password når APP_PASSWORD/APP_PIN er sat.
  * @param {Request} request
  * @param {Env} env
  */
-function checkPin(request, env) {
-  const forventet = env?.APP_PIN
-  if (forventet == null || String(forventet).trim() === "") {
+function checkPassword(request, env) {
+  const forventet = forventetAdgangskode(env)
+  if (forventet == null) {
     return { ok: true }
   }
-  const sendt = request.headers.get("x-app-pin") ?? ""
-  if (sendt === String(forventet)) {
+  const sendt = request.headers.get("x-app-password") ?? ""
+  if (sendt === forventet) {
     return { ok: true }
   }
-  return { ok: false, response: json({ fejl: "Ugyldig eller manglende PIN" }, 401) }
+  return { ok: false, response: json({ fejl: "Unauthorized" }, 401) }
+}
+
+/** POST /api/login — { password } → { ok: true } eller 401. */
+async function login(request, env) {
+  if (request.method !== "POST") {
+    return json({ fejl: "Metode ikke tilladt" }, 405)
+  }
+  const body = await readJsonBody(request)
+  const password = typeof body?.password === "string" ? body.password : ""
+  const forventet = forventetAdgangskode(env)
+  if (forventet == null) {
+    // Ingen kode konfigureret — åben adgang (lokal/dev)
+    return json({ ok: true })
+  }
+  if (password === forventet) {
+    return json({ ok: true })
+  }
+  return json({ fejl: "Unauthorized" }, 401)
 }
 
 function requireDb(env) {
@@ -82,9 +119,7 @@ async function readJsonBody(request) {
 }
 
 /** GET /api/sager — liste over sager (uden fuld data). */
-async function listSager(request, env) {
-  const pin = checkPin(request, env)
-  if (!pin.ok) return pin.response
+async function listSager(_request, env) {
   const dbCheck = requireDb(env)
   if (!dbCheck.ok) return dbCheck.response
 
@@ -122,8 +157,6 @@ async function listSager(request, env) {
 
 /** POST /api/sager — gem / opdater sag (INSERT OR REPLACE). */
 async function upsertSag(request, env) {
-  const pin = checkPin(request, env)
-  if (!pin.ok) return pin.response
   const dbCheck = requireDb(env)
   if (!dbCheck.ok) return dbCheck.response
 
@@ -175,9 +208,7 @@ async function upsertSag(request, env) {
 }
 
 /** GET /api/sager/:id — hent fuld sag inkl. data. */
-async function getSag(request, env, id) {
-  const pin = checkPin(request, env)
-  if (!pin.ok) return pin.response
+async function getSag(_request, env, id) {
   const dbCheck = requireDb(env)
   if (!dbCheck.ok) return dbCheck.response
 
@@ -215,9 +246,7 @@ async function getSag(request, env, id) {
 }
 
 /** DELETE /api/sager/:id */
-async function deleteSag(request, env, id) {
-  const pin = checkPin(request, env)
-  if (!pin.ok) return pin.response
+async function deleteSag(_request, env, id) {
   const dbCheck = requireDb(env)
   if (!dbCheck.ok) return dbCheck.response
 
@@ -417,8 +446,6 @@ async function koerWhisper(env, audioBytes) {
  * Returnerer { raaTekst }. Ved manglende kunTekst (ældre klienter) køres også opsummering.
  */
 async function transskriber(request, env, url) {
-  const pin = checkPin(request, env)
-  if (!pin.ok) return pin.response
   const aiCheck = requireAi(env)
   if (!aiCheck.ok) return aiCheck.response
 
@@ -469,8 +496,6 @@ async function transskriber(request, env, url) {
  * Body JSON: { tekst: string }
  */
 async function opsummerLog(request, env) {
-  const pin = checkPin(request, env)
-  if (!pin.ok) return pin.response
   const aiCheck = requireAi(env)
   if (!aiCheck.ok) return aiCheck.response
 
@@ -554,6 +579,15 @@ async function handleApi(request, env, url) {
   }
 
   const path = url.pathname.replace(/\/+$/, "") || "/"
+
+  if (path === "/api/login") {
+    if (request.method === "POST") return login(request, env)
+    return json({ fejl: "Metode ikke tilladt" }, 405)
+  }
+
+  // Alle øvrige /api/* kræver gyldig x-app-password (når APP_PASSWORD/APP_PIN er sat)
+  const auth = checkPassword(request, env)
+  if (!auth.ok) return auth.response
 
   if (path === "/api/sager") {
     if (request.method === "GET") return listSager(request, env)

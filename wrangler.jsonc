@@ -25,8 +25,8 @@
   //     "database_id": "ERSTAT_MED_DIN_DATABASE_ID"
   //   }
   // ]
-  // Valgfri PIN (kan også sættes som Environment Variable APP_PIN):
+  // Adgangskode (Environment Variable APP_PASSWORD, fallback APP_PIN):
   // "vars": {
-  //   "APP_PIN": "1234"
+  //   "APP_PASSWORD": "din-hemmelige-kode"
   // }
 }

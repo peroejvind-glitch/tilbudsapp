@@ -27,7 +27,7 @@ npm run dev
 1. Opret D1-database: `npx wrangler d1 create eltilbud-sager`
 2. Bind den til Worker-projektet som `DB` (dashboard → Settings → Bindings), eller udfyld `d1_databases` i `wrangler.jsonc`.
 3. Workers AI er bundet som `AI` via `ai.binding` i `wrangler.jsonc` (bruges af `/api/transskriber`).
-4. Valgfrit: sæt Environment Variable `APP_PIN` — så kræves header `x-app-pin` (indtastes via tandhjul i appen).
+4. Sæt Environment Variable `APP_PASSWORD` (fallback: `APP_PIN`) — så kræves login og header `x-app-password` på alle `/api/*`-kald undtagen `/api/login`.
 5. Deploy: `npm run build` og `npx wrangler deploy` (Worker + Vite-assets i `dist/`).
 
 Tabellen `sager` oprettes automatisk ved første API-kald. Aktivt arbejde gemmes løbende i `localStorage` som backup. Sagslog/tekniker-data ligger i `data.teknikerLog`.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { LoginSkaerm } from "./components/LoginSkaerm.jsx"
 import { OpgaveBygger, PrisHovedtal } from "./components/OpgaveBygger.jsx"
 import {
   ProjektdokumentPanel,
@@ -10,7 +11,13 @@ import { SagsLogbog } from "./components/SagsLogbog.jsx"
 import { TavleDokumentation } from "./components/TavleDokumentation.jsx"
 import { TilbudsVisning } from "./components/TilbudsVisning.jsx"
 import { beregnTilbud } from "./utils/beregnTilbud.js"
-import { gemSagTilSky, nySagId } from "./utils/sagerApi.js"
+import {
+  AUTH_CLEARED_EVENT,
+  erAutentificeret,
+  gemSagTilSky,
+  logUd,
+  nySagId,
+} from "./utils/sagerApi.js"
 import {
   bygSagPayload,
   foreslaaSagsnavn,
@@ -269,6 +276,7 @@ function initialState() {
 
 export default function App() {
   const start = useMemo(() => initialState(), [])
+  const [autentificeret, setAutentificeret] = useState(() => erAutentificeret())
   const [fase, setFase] = useState(start.fase)
   const [tilbud, setTilbud] = useState(start.tilbud)
   const [teknikerLog, setTeknikerLog] = useState(start.teknikerLog)
@@ -290,8 +298,17 @@ export default function App() {
 
   const skyGemt = Boolean(skySnapshot && skySnapshot === aktivFingerprint)
 
+  useEffect(() => {
+    function onAuthCleared() {
+      setAutentificeret(false)
+    }
+    window.addEventListener(AUTH_CLEARED_EVENT, onAuthCleared)
+    return () => window.removeEventListener(AUTH_CLEARED_EVENT, onAuthCleared)
+  }, [])
+
   // Løbende lokal backup — aktivt arbejde mistes ikke ved reload
   useEffect(() => {
+    if (!autentificeret) return
     gemAktivSagLokalt({
       version: 1,
       tilbud,
@@ -301,7 +318,7 @@ export default function App() {
       sagsnavn: foreslaaSagsnavn(tilbud, sagsnavn),
       skySnapshot,
     })
-  }, [tilbud, fase, teknikerLog, sagId, sagsnavn, skySnapshot])
+  }, [autentificeret, tilbud, fase, teknikerLog, sagId, sagsnavn, skySnapshot])
 
   async function haandterGemSag() {
     setGemmer(true)
@@ -396,21 +413,37 @@ export default function App() {
     },
   ]
 
+  if (!autentificeret) {
+    return <LoginSkaerm onSuccess={() => setAutentificeret(true)} />
+  }
+
   return (
     <div className="app-shell app-shell-locked flex min-h-screen flex-col bg-slate-100 text-slate-900">
       <header className="no-print shrink-0 border-b border-slate-800 bg-slate-900 text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
-          <div className="mr-2 flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 ring-1 ring-slate-700">
-              <LynIkon className="h-5 w-5 text-amber-400" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold tracking-tight text-white">Eltilbud</p>
-              <p className="text-[11px] text-slate-400">Tilbudsberegner til el-opgaver</p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 ring-1 ring-slate-700">
+                <LynIkon className="h-5 w-5 text-amber-400" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold tracking-tight text-white">Eltilbud</p>
+                <p className="text-[11px] text-slate-400">Tilbudsberegner til el-opgaver</p>
+              </div>
             </div>
+            <button
+              type="button"
+              className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-amber-400 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+              onClick={() => {
+                logUd()
+                setAutentificeret(false)
+              }}
+            >
+              Log ud
+            </button>
           </div>
 
-          <nav aria-label="Arbejdsfase" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
+          <nav aria-label="Arbejdsfase" className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             {faseKnapper.map((knap) => (
               <button
                 key={knap.id}
