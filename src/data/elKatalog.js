@@ -201,73 +201,231 @@ export const SLUTKONTROL_TIMER = 0.5
 
 /** @type {RundgangTjekpunkt[]} */
 export const rundgangTjekliste = [
+  // Projekt & Kunde — grundlag for nyt projekt
+  {
+    id: "kunde-tilstede",
+    tekst: "Kunde / kontaktperson til stede under besigtigelse",
+    kategori: "Projekt & Kunde",
+  },
+  {
+    id: "opgave-afklaret",
+    tekst: "Opgavens omfang er mundtligt afklaret med kunden",
+    kategori: "Projekt & Kunde",
+  },
+  {
+    id: "tegninger-tilgaengelige",
+    tekst: "Tegninger, plantegning eller fotos af installationen er tilgængelige",
+    kategori: "Projekt & Kunde",
+    foreslaaetBesvaerlighed: "let-nybyg",
+  },
+  {
+    id: "ingen-tegninger",
+    tekst: "Ingen tegninger — opmåling og kortlægning skal ske på stedet",
+    kategori: "Projekt & Kunde",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "beboer-hjemme-under-arbejde",
+    tekst: "Beboere forventes hjemme under arbejdet",
+    kategori: "Projekt & Kunde",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "tom-bolig",
+    tekst: "Boligen er tom / under renovering (fri adgang)",
+    kategori: "Projekt & Kunde",
+    foreslaaetBesvaerlighed: "let-nybyg",
+  },
+
+  // Bygning & Konstruktion
   {
     id: "baerende-beton",
     tekst: "Bærende betonvægge / jernbeton (kræver diamantskæring)",
-    kategori: "Bygning & Vægge",
+    kategori: "Bygning & Konstruktion",
     foreslaaetBesvaerlighed: "meget-besvaerligt",
   },
   {
     id: "gips-lette-vaegge",
     tekst: "Gipsvægge / lette skillevægge",
-    kategori: "Bygning & Vægge",
+    kategori: "Bygning & Konstruktion",
     foreslaaetBesvaerlighed: "let-nybyg",
   },
   {
     id: "mursten-letbeton",
     tekst: "Mursten eller letbeton (rillearbejde nødvendigt)",
-    kategori: "Bygning & Vægge",
+    kategori: "Bygning & Konstruktion",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "trae-bindingsvaerk",
+    tekst: "Trævægge / bindingsværk",
+    kategori: "Bygning & Konstruktion",
     foreslaaetBesvaerlighed: "traengt-aeldre",
   },
   {
     id: "lav-loftshoejde",
     tekst: "Lav loftshøjde / svært tilgængeligt loft",
-    kategori: "Bygning & Vægge",
+    kategori: "Bygning & Konstruktion",
     foreslaaetBesvaerlighed: "meget-besvaerligt",
   },
   {
     id: "fredet-bevaringsvaerdig",
     tekst: "Fredet eller bevaringsværdig bygning (begrænset indgreb)",
-    kategori: "Bygning & Vægge",
+    kategori: "Bygning & Konstruktion",
     foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "fugt-eller-skimmel",
+    tekst: "Fugt, skimmel eller synlige skader i vægge/loft",
+    kategori: "Bygning & Konstruktion",
+    foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+  {
+    id: "asbest-risiko",
+    tekst: "Mistanke om asbest i loftplader, lim eller gamle installationer",
+    kategori: "Bygning & Konstruktion",
+    foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+
+  // Tavle & Installationstilstand
+  {
+    id: "tavle-lokaliseret",
+    tekst: "Gruppetavle / elmåler er lokaliseret og tilgængelig",
+    kategori: "Tavle & Installationstilstand",
+  },
+  {
+    id: "uoverskuelig-tavle",
+    tekst: "Uoverskuelig / umærket eksisterende tavle",
+    kategori: "Tavle & Installationstilstand",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+    autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "nye-grupper-tavle",
+    tekst: "Nye grupper / udvidelse eller udskiftning af tavle",
+    kategori: "Tavle & Installationstilstand",
+    autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "manglende-hpfi",
+    tekst: "Manglende eller ældre HPFI/RCD — skal opgraderes",
+    kategori: "Tavle & Installationstilstand",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+    autoTilvalg: { inkluderSlutkontrol: true },
   },
   {
     id: "gammel-stofledning",
     tekst: "Gammel stofledning / uoverskuelig nul",
-    kategori: "Tavle & Føringsveje",
+    kategori: "Tavle & Installationstilstand",
     foreslaaetBesvaerlighed: "traengt-aeldre",
   },
   {
-    id: "nye-grupper-tavle",
-    tekst: "Nye grupper / udvidelse af tavle",
-    kategori: "Tavle & Føringsveje",
+    id: "aluminium-ledning",
+    tekst: "Aluminiumsledning eller blandede metaller i installationen",
+    kategori: "Tavle & Installationstilstand",
+    foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+  {
+    id: "jordforbindelse-usikker",
+    tekst: "Jordforbindelse mangler eller er usikker",
+    kategori: "Tavle & Installationstilstand",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
     autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "tavle-i-skab-traengt",
+    tekst: "Tavle sidder i trangt skab / svært at arbejde ved",
+    kategori: "Tavle & Installationstilstand",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+
+  // Føringsveje & Kabeltræk
+  {
+    id: "tomroer-tilgaengelige",
+    tekst: "Eksisterende tomrør tilgængelige og farbare",
+    kategori: "Føringsveje & Kabeltræk",
+    foreslaaetBesvaerlighed: "let-nybyg",
   },
   {
     id: "trange-foeringsveje",
     tekst: "Trange føringsveje / fyldte rør",
-    kategori: "Tavle & Føringsveje",
+    kategori: "Føringsveje & Kabeltræk",
     foreslaaetBesvaerlighed: "traengt-aeldre",
   },
   {
     id: "rille-i-beton",
     tekst: "Skal rilles i beton eller hårdt underlag",
-    kategori: "Tavle & Føringsveje",
+    kategori: "Føringsveje & Kabeltræk",
     foreslaaetBesvaerlighed: "meget-besvaerligt",
   },
   {
-    id: "tomroer-tilgaengelige",
-    tekst: "Eksisterende tomrør tilgængelige",
-    kategori: "Tavle & Føringsveje",
+    id: "over-loft-adgang",
+    tekst: "Kabeltræk over loft med rimelig adgang",
+    kategori: "Føringsveje & Kabeltræk",
     foreslaaetBesvaerlighed: "let-nybyg",
   },
   {
-    id: "uoverskuelig-tavle",
-    tekst: "Uoverskuelig / umærket eksisterende tavle",
-    kategori: "Tavle & Føringsveje",
+    id: "hulmur-fiskning",
+    tekst: "Fiskning i hulmur / uden synlig føringsvej",
+    kategori: "Føringsveje & Kabeltræk",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "synlig-kabelkanal-ok",
+    tekst: "Synlig kabelkanal er acceptabel for kunden",
+    kategori: "Føringsveje & Kabeltræk",
+  },
+  {
+    id: "gennemfoeringer-etager",
+    tekst: "Gennemføringer mellem etager / brandsektioner",
+    kategori: "Føringsveje & Kabeltræk",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+
+  // Rum & Omfang
+  {
+    id: "koekken-omfang",
+    tekst: "Køkken indgår (grupper, stik, belysning, hvidevarer)",
+    kategori: "Rum & Omfang",
+  },
+  {
+    id: "bad-vaadrum",
+    tekst: "Bad / vådrum indgår (zonekrav, IP, ekstra beskyttelse)",
+    kategori: "Rum & Omfang",
     foreslaaetBesvaerlighed: "traengt-aeldre",
     autoTilvalg: { inkluderSlutkontrol: true },
   },
+  {
+    id: "stue-soeverelser",
+    tekst: "Stue / soveværelser indgår (stik, afbrydere, lampeudtag)",
+    kategori: "Rum & Omfang",
+  },
+  {
+    id: "udendoers-arbejder",
+    tekst: "Udendørs arbejder (have, facade, carport, port)",
+    kategori: "Rum & Omfang",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "elbil-ladestander",
+    tekst: "Elbil / ladestander overvejes eller skal forberedes",
+    kategori: "Rum & Omfang",
+    autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "komfur-ovn-effekt",
+    tekst: "Komfur/ovn eller anden høj effekt kræver ny gruppe",
+    kategori: "Rum & Omfang",
+    autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "belysning-omfang",
+    tekst: "Omfattende belysningsomlægning (mange punkter)",
+    kategori: "Rum & Omfang",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+
+  // Adgang & Logistik
   {
     id: "taet-by-parkering",
     tekst: "Tæt by / begrænset parkering",
@@ -297,6 +455,52 @@ export const rundgangTjekliste = [
     tekst: "Arbejde i kælder, loft eller krybekælder",
     kategori: "Adgang & Logistik",
     foreslaaetBesvaerlighed: "meget-besvaerligt",
+  },
+  {
+    id: "stige-eller-lift",
+    tekst: "Kræver lang stige, lift eller særligt værktøj",
+    kategori: "Adgang & Logistik",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "affald-bortskaffelse",
+    tekst: "Affald / gammel installation skal bortskaffes særskilt",
+    kategori: "Adgang & Logistik",
+  },
+
+  // Sikkerhed & Afslutning
+  {
+    id: "afsikring-noedvendig",
+    tekst: "Arbejdet kræver afspærring / midlertidig strømafbrydelse",
+    kategori: "Sikkerhed & Afslutning",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "naboer-paavirkes",
+    tekst: "Naboer / fællesarealer påvirkes (opgang, loft, tavlerum)",
+    kategori: "Sikkerhed & Afslutning",
+    foreslaaetBesvaerlighed: "traengt-aeldre",
+  },
+  {
+    id: "slutkontrol-krav",
+    tekst: "Lovpligtig slutkontrol og dokumentation er påkrævet",
+    kategori: "Sikkerhed & Afslutning",
+    autoTilvalg: { inkluderSlutkontrol: true },
+  },
+  {
+    id: "fotos-dokumentation",
+    tekst: "Fotos af tavle, føringsveje og kritiske steder er taget",
+    kategori: "Sikkerhed & Afslutning",
+  },
+  {
+    id: "maal-opmaalt",
+    tekst: "Relevante længder og antal punkter er opmålt på stedet",
+    kategori: "Sikkerhed & Afslutning",
+  },
+  {
+    id: "risici-noteret",
+    tekst: "Særlige risici og forbehold er noteret til tilbuddet",
+    kategori: "Sikkerhed & Afslutning",
   },
 ]
 

@@ -25,9 +25,9 @@ function SalgsPanel({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Salgsfase"
-      className="no-print flex flex-col bg-bench text-cream lg:h-dvh"
+      className="no-print flex h-full min-h-0 flex-col bg-bench text-cream"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6">
         <header className="mb-6">
           <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Salgsfase</p>
           <h1 className="mt-1 font-serif text-4xl text-cream">Tilbud & rabat</h1>
@@ -157,7 +157,7 @@ function Overblikskort({ tilbud }) {
   return (
     <section
       aria-label="Internt overblik"
-      className="no-print border-b border-line bg-sheet px-4 py-4 sm:px-6"
+      className="no-print shrink-0 border-b border-line bg-sheet px-4 py-3 sm:px-6"
     >
       <div className="mx-auto grid max-w-6xl gap-3 sm:grid-cols-3">
         <div className="rounded-md border border-line bg-desk/60 px-4 py-3">
@@ -208,10 +208,10 @@ export default function App() {
   })
 
   return (
-    <div className="app-shell min-h-screen bg-desk text-ink">
+    <div className="app-shell flex min-h-screen flex-col bg-desk text-ink lg:h-dvh lg:overflow-hidden">
       <nav
         aria-label="Arbejdsfase"
-        className="no-print border-b border-line bg-sheet px-4 py-3 sm:px-6"
+        className="no-print shrink-0 border-b border-line bg-sheet px-4 py-3 sm:px-6"
       >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
           <p className="mr-2 text-xs font-semibold tracking-[0.16em] text-copper uppercase">
@@ -249,15 +249,15 @@ export default function App() {
       </nav>
 
       {fase === "projektering" ? (
-        <>
+        <div className="flex min-h-0 flex-1 flex-col">
           <Overblikskort tilbud={tilbud} />
-          <div className="lg:grid lg:h-[calc(100dvh-9.5rem)] lg:grid-cols-[minmax(300px,380px)_minmax(340px,1fr)] lg:overflow-hidden">
+          <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(340px,1fr)] lg:overflow-hidden">
             <RundgangTjekliste tilbud={tilbud} onChange={setTilbud} />
             <OpgaveBygger tilbud={tilbud} onChange={setTilbud} />
           </div>
-        </>
+        </div>
       ) : (
-        <div className="lg:grid lg:h-[calc(100dvh-4.5rem)] lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
           <SalgsPanel tilbud={tilbud} onChange={setTilbud} />
           <TilbudsVisning tilbud={tilbud} />
         </div>

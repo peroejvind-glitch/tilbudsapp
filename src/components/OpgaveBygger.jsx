@@ -136,9 +136,9 @@ export function OpgaveBygger({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Opgavebygger"
-      className="no-print flex flex-col bg-bench text-cream lg:h-full lg:min-h-0"
+      className="no-print flex h-auto min-h-0 flex-col bg-bench text-cream lg:h-full"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 pb-8">
         <header className="mb-6">
           <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Eltilbud</p>
           <h1 className="mt-1 font-serif text-4xl text-cream">Byg opgaven</h1>
@@ -361,7 +361,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
         </section>
       </div>
 
-      <footer className="border-t border-white/10 bg-bench px-5 py-4 lg:sticky lg:bottom-0">
+      <footer className="shrink-0 border-t border-white/10 bg-bench px-5 py-4">
         <p className="text-xs tracking-wide text-cream/65 uppercase">Estimeret inkl. moms</p>
         <p className="font-serif text-4xl text-cream" aria-live="polite">
           {kroner.format(resultat.totalInklMoms)}
