@@ -181,7 +181,7 @@ export const monteringsMetoder = [
 /** @type {BesvaerlighedsGrad[]} */
 export const besvaerlighedsGrader = [
   { id: "let-nybyg", navn: "Let / nybyg", faktor: 0.9 },
-  { id: "larm", navn: "Larm", faktor: 0.9 },
+  { id: "larm", navn: "Larm", faktor: 5.0 },
   { id: "standard", navn: "Standard", faktor: 1.0 },
   { id: "traengt-aeldre", navn: "Trængt / ældre ejendom", faktor: 1.25 },
   { id: "meget-besvaerligt", navn: "Meget besværligt / lav loftshøjde", faktor: 1.5 },
