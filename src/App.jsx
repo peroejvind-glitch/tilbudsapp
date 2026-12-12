@@ -1,20 +1,267 @@
 import { useState } from "react"
 import { OpgaveBygger } from "./components/OpgaveBygger.jsx"
+import { RundgangTjekliste } from "./components/RundgangTjekliste.jsx"
 import { TilbudsVisning } from "./components/TilbudsVisning.jsx"
+import { beregnTilbud } from "./utils/beregnTilbud.js"
+
+const kroner = new Intl.NumberFormat("da-DK", {
+  style: "currency",
+  currency: "DKK",
+})
+
+const tal = new Intl.NumberFormat("da-DK", {
+  maximumFractionDigits: 1,
+})
+
+const RABAT_HURTIGKNAPPER = [0, 5, 10, 15]
+
+function SalgsPanel({ tilbud, onChange }) {
+  function saetFelt(felt, vaerdi) {
+    onChange((nu) => ({ ...nu, [felt]: vaerdi }))
+  }
+
+  const rabatProcent = tilbud.rabatProcent ?? 0
+
+  return (
+    <aside
+      aria-label="Salgsfase"
+      className="no-print flex flex-col bg-bench text-cream lg:h-dvh"
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+        <header className="mb-6">
+          <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Salgsfase</p>
+          <h1 className="mt-1 font-serif text-4xl text-cream">Tilbud & rabat</h1>
+          <p className="mt-2 text-sm text-cream/75">
+            Justér avance og rabat, før tilbuddet sendes til kunden.
+          </p>
+        </header>
+
+        <section aria-labelledby="kunde-salg-titel">
+          <h2 id="kunde-salg-titel" className="text-sm font-semibold text-cream">
+            Kunde
+          </h2>
+          <div className="mt-3 grid gap-3">
+            <label className="block text-xs text-cream/70" htmlFor="kundenavn-salg">
+              Kundenavn
+              <input
+                id="kundenavn-salg"
+                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                autoComplete="name"
+                lang="da"
+                spellCheck={false}
+                placeholder="Valgfrit"
+                value={tilbud.kundenavn}
+                onChange={(event) => saetFelt("kundenavn", event.target.value)}
+              />
+            </label>
+            <label className="block text-xs text-cream/70" htmlFor="adresse-salg">
+              Opgaveadresse
+              <input
+                id="adresse-salg"
+                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                autoComplete="street-address"
+                lang="da"
+                spellCheck={false}
+                placeholder="Valgfrit"
+                value={tilbud.adresse}
+                onChange={(event) => saetFelt("adresse", event.target.value)}
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="mt-6" aria-labelledby="salg-kontrol-titel">
+          <h2 id="salg-kontrol-titel" className="text-sm font-semibold text-cream">
+            Kontrolpanel
+          </h2>
+
+          <label className="mt-3 block text-xs text-cream/70" htmlFor="avance-salg">
+            Materialeavance
+            <span className="mt-1 flex items-center gap-2 rounded-md bg-cream px-3 py-2 text-ink">
+              <input
+                id="avance-salg"
+                className="w-full bg-transparent text-sm outline-none"
+                inputMode="decimal"
+                autoComplete="off"
+                value={tilbud.avanceProcent}
+                onChange={(event) => saetFelt("avanceProcent", event.target.value)}
+              />
+              <span className="shrink-0 text-xs text-muted">%</span>
+            </span>
+          </label>
+
+          <div className="mt-4">
+            <p className="text-xs text-cream/70">Rabat</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {RABAT_HURTIGKNAPPER.map((procent) => {
+                const aktiv = Number(rabatProcent) === procent
+                return (
+                  <button
+                    key={procent}
+                    type="button"
+                    className={`rounded-md px-3 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
+                      aktiv
+                        ? "bg-copper text-cream"
+                        : "border border-white/20 text-cream/85 hover:border-copper"
+                    }`}
+                    onClick={() => saetFelt("rabatProcent", procent)}
+                  >
+                    {procent} %
+                  </button>
+                )
+              })}
+            </div>
+            <label className="mt-3 block text-xs text-cream/70" htmlFor="rabat-fri">
+              Eller frit felt
+              <span className="mt-1 flex items-center gap-2 rounded-md bg-cream px-3 py-2 text-ink">
+                <input
+                  id="rabat-fri"
+                  className="w-full bg-transparent text-sm outline-none"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={rabatProcent}
+                  onChange={(event) => saetFelt("rabatProcent", event.target.value)}
+                />
+                <span className="shrink-0 text-xs text-muted">%</span>
+              </span>
+            </label>
+          </div>
+
+          <label
+            className="mt-5 flex items-start gap-3 rounded-md bg-bench-raised px-3 py-3 text-sm text-cream/90"
+            htmlFor="vis-ca-pris"
+          >
+            <input
+              id="vis-ca-pris"
+              type="checkbox"
+              className="mt-1 accent-copper"
+              checked={Boolean(tilbud.visCaPris)}
+              onChange={(event) => saetFelt("visCaPris", event.target.checked)}
+            />
+            <span>
+              Vis som uforpligtende ca.-pris &amp; tidsoverslag
+              <span className="mt-1 block text-xs text-cream/60">
+                Kunden ser et prisinterval (±10 %) og forventet varighed i arbejdsdage.
+              </span>
+            </span>
+          </label>
+        </section>
+      </div>
+    </aside>
+  )
+}
+
+function Overblikskort({ tilbud }) {
+  const resultat = beregnTilbud(tilbud)
+
+  return (
+    <section
+      aria-label="Internt overblik"
+      className="no-print border-b border-line bg-sheet px-4 py-4 sm:px-6"
+    >
+      <div className="mx-auto grid max-w-6xl gap-3 sm:grid-cols-3">
+        <div className="rounded-md border border-line bg-desk/60 px-4 py-3">
+          <p className="text-xs tracking-wide text-muted uppercase">Samlet tidsforbrug</p>
+          <p className="mt-1 font-serif text-2xl text-ink">
+            {tal.format(resultat.samledeTimer)} t
+          </p>
+          <p className="text-sm text-muted">
+            ca. {tal.format(resultat.estimeretArbejdsdage)} arbejdsdage
+          </p>
+        </div>
+        <div className="rounded-md border border-line bg-desk/60 px-4 py-3">
+          <p className="text-xs tracking-wide text-muted uppercase">Materialekostpris</p>
+          <p className="mt-1 font-serif text-2xl text-ink">
+            {kroner.format(resultat.materialeKostpris)}
+          </p>
+          <p className="text-sm text-muted">Indkøb ekskl. moms</p>
+        </div>
+        <div className="rounded-md border border-line bg-desk/60 px-4 py-3">
+          <p className="text-xs tracking-wide text-muted uppercase">Estimeret salgspris</p>
+          <p className="mt-1 font-serif text-2xl text-ink">
+            {kroner.format(resultat.totalInklMoms)}
+          </p>
+          <p className="text-sm text-muted">
+            {kroner.format(resultat.totalEksklMoms)} ekskl. moms
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
 
 export default function App() {
+  const [fase, setFase] = useState("projektering")
   const [tilbud, setTilbud] = useState({
-    timepris: 550,
+    timepris: 695,
     avanceProcent: 25,
+    rabatProcent: 0,
+    visCaPris: false,
     kundenavn: "",
     adresse: "",
     linjer: [],
+    rundgangAfkrydset: [],
+    rundgangsNoter: "",
+    besvaerlighedsGradId: "standard",
+    inkluderServicevogn: false,
+    inkluderSlutkontrol: false,
   })
 
   return (
-    <div className="app-shell min-h-screen bg-desk text-ink lg:grid lg:h-dvh lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
-      <OpgaveBygger tilbud={tilbud} onChange={setTilbud} />
-      <TilbudsVisning tilbud={tilbud} />
+    <div className="app-shell min-h-screen bg-desk text-ink">
+      <nav
+        aria-label="Arbejdsfase"
+        className="no-print border-b border-line bg-sheet px-4 py-3 sm:px-6"
+      >
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
+          <p className="mr-2 text-xs font-semibold tracking-[0.16em] text-copper uppercase">
+            Fase
+          </p>
+          <button
+            type="button"
+            className={`rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
+              fase === "projektering"
+                ? "bg-bench text-cream"
+                : "border border-line bg-desk text-ink hover:border-copper"
+            }`}
+            aria-pressed={fase === "projektering"}
+            onClick={() => setFase("projektering")}
+          >
+            1. Projektering
+            <span className="mt-0.5 block text-xs font-normal opacity-80">
+              Rundgang &amp; overblik
+            </span>
+          </button>
+          <button
+            type="button"
+            className={`rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
+              fase === "salg"
+                ? "bg-bench text-cream"
+                : "border border-line bg-desk text-ink hover:border-copper"
+            }`}
+            aria-pressed={fase === "salg"}
+            onClick={() => setFase("salg")}
+          >
+            2. Salgsfase
+            <span className="mt-0.5 block text-xs font-normal opacity-80">Tilbud &amp; rabat</span>
+          </button>
+        </div>
+      </nav>
+
+      {fase === "projektering" ? (
+        <>
+          <Overblikskort tilbud={tilbud} />
+          <div className="lg:grid lg:h-[calc(100dvh-9.5rem)] lg:grid-cols-[minmax(300px,380px)_minmax(340px,1fr)] lg:overflow-hidden">
+            <RundgangTjekliste tilbud={tilbud} onChange={setTilbud} />
+            <OpgaveBygger tilbud={tilbud} onChange={setTilbud} />
+          </div>
+        </>
+      ) : (
+        <div className="lg:grid lg:h-[calc(100dvh-4.5rem)] lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
+          <SalgsPanel tilbud={tilbud} onChange={setTilbud} />
+          <TilbudsVisning tilbud={tilbud} />
+        </div>
+      )}
     </div>
   )
 }

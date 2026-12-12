@@ -6,6 +6,7 @@ import {
 } from "../data/elKatalog.js"
 
 const MOMS_SATS = 0.25
+const TIMER_PR_ARBEJDSPAG = 7.5
 
 function tilTal(vaerdi) {
   if (typeof vaerdi === "number" && Number.isFinite(vaerdi)) {
@@ -23,20 +24,29 @@ function rundoere(tal) {
   return Math.round(tal * 100 + Number.EPSILON) / 100
 }
 
+function afrundTilHalveDage(timer) {
+  return Math.round((timer / TIMER_PR_ARBEJDSPAG) * 2) / 2
+}
+
 export function beregnTilbud({
   linjer = [],
   timepris = 0,
   avanceProcent = 0,
+  rabatProcent = 0,
+  visCaPris = false,
   besvaerlighedsGradId = "standard",
   inkluderServicevogn = false,
   inkluderSlutkontrol = false,
 } = {}) {
   const sikkerTimepris = tilTal(timepris)
   const sikkerAvance = tilTal(avanceProcent)
+  const sikkerRabat = Math.min(tilTal(rabatProcent), 100)
   const avanceFaktor = 1 + sikkerAvance / 100
   const liste = Array.isArray(linjer) ? linjer : []
   const besvaerlighed = findBesvaerlighedsGrad(besvaerlighedsGradId)
   const besvaerlighedsFaktor = besvaerlighed.faktor
+
+  let materialeKostpris = 0
 
   const specifikation = liste.map((linje, index) => {
     const antal = tilTal(linje?.antal)
@@ -45,8 +55,10 @@ export function beregnTilbud({
     const metode = findMonteringsMetode(linje?.monteringsMetodeId)
     const tidsFaktor = metode?.tidsFaktor ?? 1
     const ekstraMateriale = metode?.ekstraMaterialePris ?? 0
+    const kostpris = rundoere(antal * (materialepris + ekstraMateriale))
+    materialeKostpris = rundoere(materialeKostpris + kostpris)
     const arbejdstimer = rundoere(antal * timerPrEnhed * tidsFaktor * besvaerlighedsFaktor)
-    const materialer = rundoere(antal * (materialepris + ekstraMateriale) * avanceFaktor)
+    const materialer = rundoere(kostpris * avanceFaktor)
     const arbejdslon = rundoere(arbejdstimer * sikkerTimepris)
     const iAlt = rundoere(materialer + arbejdslon)
     const navn = typeof linje?.navn === "string" ? linje.navn.trim() : ""
@@ -69,6 +81,7 @@ export function beregnTilbud({
 
   if (inkluderServicevogn) {
     const materialer = rundoere(SERVICEVOGN_PRIS)
+    materialeKostpris = rundoere(materialeKostpris + materialer)
     specifikation.push({
       id: "tilvalg-servicevogn",
       navn: "Servicevogn/kørsel",
@@ -108,20 +121,38 @@ export function beregnTilbud({
 
   const materialer = rundoere(specifikation.reduce((sum, linje) => sum + linje.materialer, 0))
   const arbejdslon = rundoere(specifikation.reduce((sum, linje) => sum + linje.arbejdslon, 0))
-  const totalEksklMoms = rundoere(materialer + arbejdslon)
+  const samledeTimer = rundoere(specifikation.reduce((sum, linje) => sum + linje.timer, 0))
+  const estimeretArbejdsdage = afrundTilHalveDage(samledeTimer)
+  const subtotalEksklMoms = rundoere(materialer + arbejdslon)
+  const rabatBeloeb = rundoere(subtotalEksklMoms * (sikkerRabat / 100))
+  const totalEksklMoms = rundoere(subtotalEksklMoms - rabatBeloeb)
   const moms = rundoere(totalEksklMoms * MOMS_SATS)
   const totalInklMoms = rundoere(totalEksklMoms + moms)
+  const caPrisInterval = {
+    eksklMomsMin: rundoere(totalEksklMoms * 0.9),
+    eksklMomsMax: rundoere(totalEksklMoms * 1.1),
+    inklMomsMin: rundoere(totalInklMoms * 0.9),
+    inklMomsMax: rundoere(totalInklMoms * 1.1),
+  }
 
   return {
     specifikation,
     materialer,
+    materialeKostpris,
     arbejdslon,
+    subtotalEksklMoms,
+    rabatProcent: sikkerRabat,
+    rabatBeloeb,
     totalEksklMoms,
     moms,
     totalInklMoms,
     momsSats: MOMS_SATS,
     timepris: sikkerTimepris,
     avanceProcent: sikkerAvance,
+    visCaPris: Boolean(visCaPris),
+    samledeTimer,
+    estimeretArbejdsdage,
+    caPrisInterval,
     besvaerlighedsGradId: besvaerlighed.id,
     besvaerlighedsGradNavn: besvaerlighed.navn,
     inkluderServicevogn: Boolean(inkluderServicevogn),

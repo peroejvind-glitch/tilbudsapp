@@ -39,6 +39,11 @@ function linjeTitel(linje) {
   return navn
 }
 
+function arbejdsdageTekst(dage) {
+  if (dage === 1) return "1 arbejdsdag"
+  return `${tal.format(dage)} arbejdsdage`
+}
+
 export function TilbudsVisning({ tilbud }) {
   const [stempel] = useState(() => new Date())
   const resultat = beregnTilbud(tilbud)
@@ -46,8 +51,11 @@ export function TilbudsVisning({ tilbud }) {
   const kundenavn = tilbud.kundenavn.trim()
   const adresse = tilbud.adresse.trim()
   const momsProcent = Math.round(resultat.momsSats * 100)
-  const visteLinjer = [...resultat.specifikation, ...(resultat.tillaeg ?? [])]
+  const visteLinjer = resultat.specifikation
   const harLinjer = visteLinjer.length > 0
+  const visCaPris = Boolean(resultat.visCaPris)
+  const harRabat = resultat.rabatBeloeb > 0
+  const interval = resultat.caPrisInterval
 
   useEffect(() => {
     const forrige = document.title
@@ -74,13 +82,28 @@ export function TilbudsVisning({ tilbud }) {
         <article className="sheet mx-auto max-w-3xl rounded-md border border-line bg-sheet px-5 py-7 shadow-[0_18px_50px_rgba(28,25,21,0.12)] sm:px-10 sm:py-10">
           <header className="border-t-4 border-copper pt-5">
             <p className="text-xs font-semibold tracking-[0.16em] text-copper uppercase">
-              Tilbud på el-arbejde
+              {visCaPris ? "Uforpligtende ca.-pris & tidsoverslag" : "Tilbud på el-arbejde"}
             </p>
             <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-              <h2 className="font-serif text-5xl leading-none text-ink">Tilbud</h2>
+              <h2 className="font-serif text-5xl leading-none text-ink">
+                {visCaPris ? "Ca.-pris" : "Tilbud"}
+              </h2>
               <p className="text-right">
-                <span className="block text-xs text-muted">I alt inkl. moms</span>
-                <span className="font-serif text-3xl text-ink">{kroner.format(resultat.totalInklMoms)}</span>
+                {visCaPris ? (
+                  <>
+                    <span className="block text-xs text-muted">Ca. inkl. moms</span>
+                    <span className="font-serif text-2xl text-ink sm:text-3xl">
+                      {kroner.format(interval.inklMomsMin)} – {kroner.format(interval.inklMomsMax)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="block text-xs text-muted">I alt inkl. moms</span>
+                    <span className="font-serif text-3xl text-ink">
+                      {kroner.format(resultat.totalInklMoms)}
+                    </span>
+                  </>
+                )}
               </p>
             </div>
           </header>
@@ -104,10 +127,28 @@ export function TilbudsVisning({ tilbud }) {
             </div>
           </dl>
 
-          <p className="mt-4 text-sm text-muted">
-            Forudsætninger: timepris {kroner.format(resultat.timepris)} og materialeavance{" "}
-            {tal.format(resultat.avanceProcent)} %. Materialer nedenfor er inkl. avance.
-          </p>
+          {visCaPris ? (
+            <div className="mt-4 rounded-md border border-copper/30 bg-desk/50 px-4 py-3 text-sm">
+              <p className="font-semibold text-ink">Uforpligtende oversigt</p>
+              <p className="mt-1 text-muted">
+                Prisinterval ekskl. moms: {kroner.format(interval.eksklMomsMin)} –{" "}
+                {kroner.format(interval.eksklMomsMax)}
+              </p>
+              <p className="mt-1 text-muted">
+                Prisinterval inkl. moms: {kroner.format(interval.inklMomsMin)} –{" "}
+                {kroner.format(interval.inklMomsMax)}
+              </p>
+              <p className="mt-1 text-muted">
+                Forventet varighed: {arbejdsdageTekst(resultat.estimeretArbejdsdage)} (
+                {tal.format(resultat.samledeTimer)} t)
+              </p>
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted">
+              Forudsætninger: timepris {kroner.format(resultat.timepris)} og materialeavance{" "}
+              {tal.format(resultat.avanceProcent)} %. Materialer nedenfor er inkl. avance.
+            </p>
+          )}
 
           <ul className="spec-cards mt-6 gap-3">
             {harLinjer ? (
@@ -129,7 +170,7 @@ export function TilbudsVisning({ tilbud }) {
               ))
             ) : (
               <li className="py-8 text-center text-sm text-muted">
-                Ingen opgaver endnu. Tilføj linjer til venstre for at danne specifikationen.
+                Ingen opgaver endnu. Tilføj linjer i projekteringsfasen for at danne specifikationen.
               </li>
             )}
           </ul>
@@ -183,7 +224,7 @@ export function TilbudsVisning({ tilbud }) {
               ) : (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-muted">
-                    Ingen opgaver endnu. Tilføj linjer til venstre for at danne specifikationen.
+                    Ingen opgaver endnu. Tilføj linjer i projekteringsfasen for at danne specifikationen.
                   </td>
                 </tr>
               )}
@@ -199,10 +240,10 @@ export function TilbudsVisning({ tilbud }) {
               <dt>Arbejdsløn</dt>
               <dd className="tabular-nums">{kroner.format(resultat.arbejdslon)}</dd>
             </div>
-            {resultat.koersel > 0 ? (
-              <div className="flex justify-between gap-6">
-                <dt>Servicevogn/kørsel</dt>
-                <dd className="tabular-nums">{kroner.format(resultat.koersel)}</dd>
+            {harRabat ? (
+              <div className="flex justify-between gap-6 text-copper">
+                <dt>Rabat ({tal.format(resultat.rabatProcent)} %)</dt>
+                <dd className="tabular-nums">−{kroner.format(resultat.rabatBeloeb)}</dd>
               </div>
             ) : null}
             <div className="flex justify-between gap-6 border-t border-line pt-2">
@@ -214,14 +255,20 @@ export function TilbudsVisning({ tilbud }) {
               <dd className="tabular-nums">{kroner.format(resultat.moms)}</dd>
             </div>
             <div className="flex justify-between gap-6 border-t border-ink pt-2 text-base font-semibold">
-              <dt>I alt inkl. moms</dt>
-              <dd className="tabular-nums">{kroner.format(resultat.totalInklMoms)}</dd>
+              <dt>{visCaPris ? "Ca. i alt inkl. moms" : "I alt inkl. moms"}</dt>
+              <dd className="tabular-nums">
+                {visCaPris
+                  ? `${kroner.format(interval.inklMomsMin)} – ${kroner.format(interval.inklMomsMax)}`
+                  : kroner.format(resultat.totalInklMoms)}
+              </dd>
             </div>
           </dl>
 
           <p className="mt-8 text-xs leading-relaxed text-muted">
             Priser i danske kroner. Arbejdslønnen er timer ganget med timeprisen og har ikke materialeavance.
-            Tilbuddet er vejledende.
+            {visCaPris
+              ? " Beløbene er et uforpligtende ca.-overslag med ±10 % margin."
+              : " Tilbuddet er vejledende."}
           </p>
         </article>
       </div>

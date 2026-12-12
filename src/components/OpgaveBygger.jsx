@@ -46,6 +46,22 @@ export function OpgaveBygger({ tilbud, onChange }) {
         naeste.inkluderSlutkontrol = false
         aendret = true
       }
+      if (nu.rabatProcent == null) {
+        naeste.rabatProcent = 0
+        aendret = true
+      }
+      if (nu.visCaPris == null) {
+        naeste.visCaPris = false
+        aendret = true
+      }
+      if (nu.rundgangAfkrydset == null) {
+        naeste.rundgangAfkrydset = []
+        aendret = true
+      }
+      if (nu.rundgangsNoter == null) {
+        naeste.rundgangsNoter = ""
+        aendret = true
+      }
 
       return aendret ? naeste : nu
     })
@@ -120,51 +136,35 @@ export function OpgaveBygger({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Opgavebygger"
-      className="no-print flex flex-col bg-bench text-cream lg:h-dvh"
+      className="no-print flex flex-col bg-bench text-cream lg:h-full lg:min-h-0"
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
         <header className="mb-6">
           <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Eltilbud</p>
           <h1 className="mt-1 font-serif text-4xl text-cream">Byg opgaven</h1>
           <p className="mt-2 text-sm text-cream/75">
-            Vælg fra kataloget, eller skriv en egen linje. Tilbuddet til højre følger med.
+            Vælg fra kataloget, eller skriv en egen linje. Overblikket øverst følger med.
           </p>
         </header>
 
         <section aria-labelledby="satser-titel">
           <h2 id="satser-titel" className="text-sm font-semibold text-cream">
-            Satser
+            Satser &amp; forhold
           </h2>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <label className="block text-xs text-cream/70" htmlFor="timepris">
-              Timepris
-              <span className="mt-1 flex items-center gap-2 rounded-md bg-cream px-3 py-2 text-ink">
-                <input
-                  id="timepris"
-                  className="w-full bg-transparent text-sm outline-none"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={tilbud.timepris}
-                  onChange={(event) => saetFelt("timepris", event.target.value)}
-                />
-                <span className="shrink-0 text-xs text-muted">kr/t</span>
-              </span>
-            </label>
-            <label className="block text-xs text-cream/70" htmlFor="avance">
-              Materialeavance
-              <span className="mt-1 flex items-center gap-2 rounded-md bg-cream px-3 py-2 text-ink">
-                <input
-                  id="avance"
-                  className="w-full bg-transparent text-sm outline-none"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={tilbud.avanceProcent}
-                  onChange={(event) => saetFelt("avanceProcent", event.target.value)}
-                />
-                <span className="shrink-0 text-xs text-muted">%</span>
-              </span>
-            </label>
-          </div>
+          <label className="mt-3 block text-xs text-cream/70" htmlFor="timepris">
+            Timepris
+            <span className="mt-1 flex items-center gap-2 rounded-md bg-cream px-3 py-2 text-ink">
+              <input
+                id="timepris"
+                className="w-full bg-transparent text-sm outline-none"
+                inputMode="decimal"
+                autoComplete="off"
+                value={tilbud.timepris}
+                onChange={(event) => saetFelt("timepris", event.target.value)}
+              />
+              <span className="shrink-0 text-xs text-muted">kr/t</span>
+            </span>
+          </label>
           <label className="mt-3 block text-xs text-cream/70" htmlFor="besvaerlighed">
             Besværlighedsgrad
             <select
@@ -185,7 +185,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
               <input
                 id="servicevogn"
                 type="checkbox"
-                className="mt-0.5"
+                className="mt-0.5 accent-copper"
                 checked={inkluderServicevogn}
                 onChange={(event) => saetFelt("inkluderServicevogn", event.target.checked)}
               />
@@ -195,7 +195,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
               <input
                 id="slutkontrol"
                 type="checkbox"
-                className="mt-0.5"
+                className="mt-0.5 accent-copper"
                 checked={inkluderSlutkontrol}
                 onChange={(event) => saetFelt("inkluderSlutkontrol", event.target.checked)}
               />
@@ -203,42 +203,8 @@ export function OpgaveBygger({ tilbud, onChange }) {
             </label>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-cream/65">
-            Avancen lægges kun på materialernes kostpris. Arbejdsløn er timepris ganget med timer.
+            Avance og rabat sættes i salgsfasen. Arbejdsløn er timepris ganget med timer.
           </p>
-        </section>
-
-        <section className="mt-6" aria-labelledby="kunde-titel">
-          <h2 id="kunde-titel" className="text-sm font-semibold text-cream">
-            Kunde
-          </h2>
-          <div className="mt-3 grid gap-3">
-            <label className="block text-xs text-cream/70" htmlFor="kundenavn">
-              Kundenavn
-              <input
-                id="kundenavn"
-                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
-                autoComplete="name"
-                lang="da"
-                spellCheck={false}
-                placeholder="Valgfrit"
-                value={tilbud.kundenavn}
-                onChange={(event) => saetFelt("kundenavn", event.target.value)}
-              />
-            </label>
-            <label className="block text-xs text-cream/70" htmlFor="adresse">
-              Opgaveadresse
-              <input
-                id="adresse"
-                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
-                autoComplete="street-address"
-                lang="da"
-                spellCheck={false}
-                placeholder="Valgfrit"
-                value={tilbud.adresse}
-                onChange={(event) => saetFelt("adresse", event.target.value)}
-              />
-            </label>
-          </div>
         </section>
 
         <section className="mt-6" aria-labelledby="katalog-titel">
@@ -384,25 +350,6 @@ export function OpgaveBygger({ tilbud, onChange }) {
                         />
                       </label>
                     </div>
-                    {metoder.length > 0 ? (
-                      <label className="mt-2 block text-xs text-cream/70" htmlFor={`montering-${linje.id}`}>
-                        Montering
-                        <select
-                          id={`montering-${linje.id}`}
-                          className="mt-1 w-full rounded-md bg-cream px-2 py-2 text-sm text-ink outline-none"
-                          value={linje.monteringsMetodeId ?? ""}
-                          onChange={(event) =>
-                            opdaterLinje(linje.id, { monteringsMetodeId: event.target.value || null })
-                          }
-                        >
-                          {metoder.map((metode) => (
-                            <option key={metode.id} value={metode.id}>
-                              {metode.navn}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : null}
                     {spec ? (
                       <p className="mt-2 text-xs text-cream/70">Linje ekskl. moms: {kroner.format(spec.iAlt)}</p>
                     ) : null}
@@ -415,11 +362,13 @@ export function OpgaveBygger({ tilbud, onChange }) {
       </div>
 
       <footer className="border-t border-white/10 bg-bench px-5 py-4 lg:sticky lg:bottom-0">
-        <p className="text-xs tracking-wide text-cream/65 uppercase">Inkl. moms</p>
+        <p className="text-xs tracking-wide text-cream/65 uppercase">Estimeret inkl. moms</p>
         <p className="font-serif text-4xl text-cream" aria-live="polite">
           {kroner.format(resultat.totalInklMoms)}
         </p>
-        <p className="text-sm text-cream/70">Ekskl. moms {kroner.format(resultat.totalEksklMoms)}</p>
+        <p className="text-sm text-cream/70">
+          {tal.format(resultat.samledeTimer)} t · ca. {tal.format(resultat.estimeretArbejdsdage)} dage
+        </p>
       </footer>
     </aside>
   )
