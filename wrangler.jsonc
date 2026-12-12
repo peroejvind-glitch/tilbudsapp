@@ -1,0 +1,28 @@
+{
+  // Cloudflare Worker + Static Assets (Vite dist/) + D1 til kundesager.
+  // Bind databasen i dashboardet (Settings → Bindings), eller udfyld database_id
+  // efter: npx wrangler d1 create eltilbud-sager
+  "name": "tilbudsapp",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Worker håndterer /api/* først; øvrige requests videresendes til ASSETS.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  // D1-binding (env.DB). Udfyld database_id, eller opret bindingen i
+  // Workers → Settings → Bindings. Strukturen gør appen synlig som Worker med assets.
+  // "d1_databases": [
+  //   {
+  //     "binding": "DB",
+  //     "database_name": "eltilbud-sager",
+  //     "database_id": "ERSTAT_MED_DIN_DATABASE_ID"
+  //   }
+  // ]
+  // Valgfri PIN (kan også sættes som Environment Variable APP_PIN):
+  // "vars": {
+  //   "APP_PIN": "1234"
+  // }
+}
