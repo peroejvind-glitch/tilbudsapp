@@ -86,6 +86,30 @@ export async function sletSagISky(id) {
   return parseSvar(response)
 }
 
+/**
+ * Send lydoptagelse til Workers AI (Whisper + opsummering).
+ * @param {Blob} audioBlob
+ * @param {string} [filnavn]
+ */
+export async function transskriberLyd(audioBlob, filnavn = "gennemgang.webm") {
+  const pin = laesAppPin()
+  const form = new FormData()
+  const type = audioBlob?.type || "audio/webm"
+  const endelse = type.includes("mp4") || type.includes("m4a") ? "m4a" : "webm"
+  const navn = filnavn.includes(".") ? filnavn : `${filnavn}.${endelse}`
+  form.append("audio", audioBlob, navn)
+
+  const response = await fetch("/api/transskriber", {
+    method: "POST",
+    headers: {
+      ...(pin ? { "x-app-pin": pin } : {}),
+      // Lad browseren sætte multipart boundary — undgå Content-Type: application/json
+    },
+    body: form,
+  })
+  return parseSvar(response)
+}
+
 export function nySagId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID()

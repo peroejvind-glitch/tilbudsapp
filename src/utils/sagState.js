@@ -1,8 +1,11 @@
 import { beregnTilbud } from "./beregnTilbud.js"
 import { nySagId } from "./sagerApi.js"
+import { normaliserTeknikerLog, tomTeknikerLog } from "./teknikerLog.js"
 
 export const AKTIV_SAG_KEY = "eltilbud-aktiv-sag-v1"
 export const TAVLE_STORAGE_KEY = "eltilbud-tavle-v1"
+
+export { tomTeknikerLog, normaliserTeknikerLog }
 
 export function tomTilbud() {
   return {
@@ -59,6 +62,7 @@ export function bygSagPayload({
   sagsnavn,
   tilbud,
   fase,
+  teknikerLog = tomTeknikerLog(),
   tavle = laesTavleFraLocal(),
 }) {
   const resultat = beregnTilbud(tilbud)
@@ -77,6 +81,7 @@ export function bygSagPayload({
       tavle,
       fase: fase || "projektering",
       sagsnavn: navn,
+      teknikerLog: normaliserTeknikerLog(teknikerLog),
     },
   }
 }

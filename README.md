@@ -18,14 +18,16 @@ npm run dev
 - `src/components/OpgaveBygger.jsx` — venstre side
 - `src/components/TilbudsVisning.jsx` — kundetilbud og udskrift
 - `src/App.jsx` — faser, overblik og sagsbjælke
-- `src/worker.js` — Cloudflare Worker: `/api/sager` (D1) + Static Assets fra `dist/`
-- `wrangler.jsonc` — Worker-navn, assets-binding og D1-skabelon
+- `src/components/SagsLogbog.jsx` — sagslog, lydoptagelse, tjekliste og målefelt
+- `src/worker.js` — Cloudflare Worker: `/api/sager` (D1), `/api/transskriber` (Workers AI) + Static Assets fra `dist/`
+- `wrangler.jsonc` — Worker-navn, assets-, AI- og D1-bindinger
 
 ## Cloudflare (sager i skyen)
 
 1. Opret D1-database: `npx wrangler d1 create eltilbud-sager`
 2. Bind den til Worker-projektet som `DB` (dashboard → Settings → Bindings), eller udfyld `d1_databases` i `wrangler.jsonc`.
-3. Valgfrit: sæt Environment Variable `APP_PIN` — så kræves header `x-app-pin` (indtastes via tandhjul i appen).
-4. Deploy: `npm run build` og `npx wrangler deploy` (Worker + Vite-assets i `dist/`).
+3. Workers AI er bundet som `AI` via `ai.binding` i `wrangler.jsonc` (bruges af `/api/transskriber`).
+4. Valgfrit: sæt Environment Variable `APP_PIN` — så kræves header `x-app-pin` (indtastes via tandhjul i appen).
+5. Deploy: `npm run build` og `npx wrangler deploy` (Worker + Vite-assets i `dist/`).
 
-Tabellen `sager` oprettes automatisk ved første API-kald. Aktivt arbejde gemmes løbende i `localStorage` som backup.
+Tabellen `sager` oprettes automatisk ved første API-kald. Aktivt arbejde gemmes løbende i `localStorage` som backup. Sagslog/tekniker-data ligger i `data.teknikerLog`.
