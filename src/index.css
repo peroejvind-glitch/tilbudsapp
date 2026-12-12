@@ -3,15 +3,15 @@
 @theme {
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Newsreader", ui-serif, Georgia, serif;
-  --color-bench: #1a2420;
-  --color-bench-raised: #24302b;
-  --color-cream: #f4efe4;
-  --color-copper: #b4532a;
-  --color-desk: #ebe4d4;
-  --color-sheet: #fffdf8;
-  --color-ink: #1c1915;
-  --color-muted: #5e584f;
-  --color-line: #e6dccb;
+  --color-bench: #0f172a;
+  --color-bench-raised: #1e293b;
+  --color-cream: #ffffff;
+  --color-copper: #f59e0b;
+  --color-desk: #f1f5f9;
+  --color-sheet: #ffffff;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
 }
 
 :root {
@@ -27,21 +27,27 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
-input::placeholder {
-  color: #6b645b;
+input::placeholder,
+textarea::placeholder {
+  color: #94a3b8;
   opacity: 1;
 }
 
 ::selection {
-  background: #e7c3ae;
+  background: #fde68a;
 }
 
 .quote-panel {
   container-type: inline-size;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Kun lås viewport-højde når der er plads nok — ellers scroller hele siden.
@@ -95,6 +101,7 @@ input::placeholder {
 
   body {
     background: white !important;
+    color: #0f172a !important;
   }
 
   .app-shell {
@@ -109,9 +116,21 @@ input::placeholder {
     display: none !important;
   }
 
+  nav,
+  aside,
+  button,
+  input,
+  select,
+  textarea,
+  [role="tablist"] {
+    display: none !important;
+  }
+
   .quote-panel,
-  .quote-panel.bg-desk {
+  .quote-panel.bg-desk,
+  .quote-panel.bg-slate-100 {
     background: white !important;
+    overflow: visible !important;
   }
 
   .sheet {
