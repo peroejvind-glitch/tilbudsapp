@@ -69,27 +69,6 @@ function grupperAfkrydset(afkrydset) {
   return [...grupper.entries()]
 }
 
-function materialerTilBestilling(specifikation) {
-  /** @type {Map<string, { navn: string, enhed: string, antal: number, kostpris: number }>} */
-  const map = new Map()
-  for (const linje of Array.isArray(specifikation) ? specifikation : []) {
-    if (linje?.tilvalg) continue
-    const navn = typeof linje.navn === "string" && linje.navn.trim() ? linje.navn.trim() : "Uden navn"
-    const enhed = linje.enhed || "stk"
-    const antal = Number(linje.antal) || 0
-    const kostpris = Number(linje.kostprisPrEnhed ?? linje.materialepris) || 0
-    if (antal <= 0 || kostpris <= 0) continue
-    const noegle = `${navn}|${enhed}|${kostpris}`
-    const eksisterende = map.get(noegle)
-    if (eksisterende) {
-      eksisterende.antal += antal
-    } else {
-      map.set(noegle, { navn, enhed, antal, kostpris })
-    }
-  }
-  return [...map.values()]
-}
-
 function laesBilledeSomDataUrl(fil) {
   return new Promise((resolve, reject) => {
     const laeser = new FileReader()
@@ -379,7 +358,11 @@ export function ProjektdokumentVisning({ tilbud }) {
   const noter = (tilbud.rundgangsNoter ?? "").trim()
   const besvaerlighed = findBesvaerlighedsGrad(tilbud.besvaerlighedsGradId ?? "standard")
   const rundgangGrupper = grupperAfkrydset(tilbud.rundgangAfkrydset)
-  const materialer = materialerTilBestilling(resultat.specifikation)
+  const materialer = Array.isArray(resultat.indkoebsListe) ? resultat.indkoebsListe : []
+  const samletIndkoeb =
+    typeof resultat.samletMaterialeKostpris === "number"
+      ? resultat.samletMaterialeKostpris
+      : resultat.materialeKostpris
   const billeder = Array.isArray(tilbud.projektBilleder) ? tilbud.projektBilleder : []
   const linjer = resultat.specifikation.filter((linje) => !linje.tilvalg)
   const tilvalg = resultat.specifikation.filter((linje) => linje.tilvalg)
@@ -527,25 +510,46 @@ export function ProjektdokumentVisning({ tilbud }) {
                   <tr className="border-b-2 border-slate-900 text-[11px] tracking-wide text-slate-500 uppercase">
                     <th className="py-2 pr-2 font-semibold">Vare</th>
                     <th className="py-2 pr-2 font-semibold">Antal</th>
-                    <th className="py-2 text-right font-semibold">Kostpris/enh.</th>
+                    <th className="py-2 pr-2 text-right font-semibold">Kostpris/enh.</th>
+                    <th className="py-2 text-right font-semibold">Kostpris i alt</th>
                   </tr>
                 </thead>
                 <tbody>
                   {materialer.map((post) => (
                     <tr
-                      key={`${post.navn}-${post.enhed}-${post.kostpris}`}
+                      key={`${post.type}-${post.navn}-${post.enhed}-${post.kostprisPrEnhed}`}
                       className="border-b border-slate-200"
                     >
-                      <td className="py-2 pr-2 font-semibold text-slate-900">{post.navn}</td>
+                      <td className="py-2 pr-2 font-semibold text-slate-900">
+                        {post.navn}
+                        {post.type === "montering" ? (
+                          <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
+                            Monteringsmateriale
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="py-2 pr-2 tabular-nums">
                         {antalTekst(post.antal, post.enhed)}
                       </td>
+                      <td className="py-2 pr-2 text-right tabular-nums">
+                        {kroner.format(post.kostprisPrEnhed)}
+                      </td>
                       <td className="py-2 text-right tabular-nums">
-                        {kroner.format(post.kostpris)}
+                        {kroner.format(post.samletKostpris)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-900">
+                    <td className="py-3 pr-2 font-semibold text-slate-900" colSpan={3}>
+                      Total indkøb (ekskl. moms)
+                    </td>
+                    <td className="py-3 text-right font-semibold tabular-nums text-slate-900">
+                      {kroner.format(samletIndkoeb)}
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             ) : (
               <p className="mt-3 text-sm text-slate-500">Ingen materialer at bestille endnu.</p>

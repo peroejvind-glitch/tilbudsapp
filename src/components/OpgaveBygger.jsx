@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import {
   besvaerlighedsGrader,
   elKatalog,
+  findMonteringsMetode,
   monteringsMetoderForKategori,
   standardMonteringsMetodeId,
 } from "../data/elKatalog.js"
@@ -253,6 +254,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
 
   function tilfoejFraKatalog(post) {
     const monteringsMetodeId = standardMonteringsMetodeId(post.kategori)
+    const metode = findMonteringsMetode(monteringsMetodeId)
     onChange((nu) => ({
       ...nu,
       linjer: [
@@ -267,6 +269,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
           timer: post.timer,
           kategori: post.kategori,
           monteringsMetodeId,
+          inkluderMonteringsMateriale: Boolean(metode?.tilhoerendeMateriale),
           fritekst: false,
         },
       ],
@@ -288,10 +291,19 @@ export function OpgaveBygger({ tilbud, onChange }) {
           timer: 0,
           kategori: "generel",
           monteringsMetodeId: null,
+          inkluderMonteringsMateriale: false,
           fritekst: true,
         },
       ],
     }))
+  }
+
+  function skiftMonteringsMetode(linjeId, metodeId) {
+    const metode = findMonteringsMetode(metodeId)
+    opdaterLinje(linjeId, {
+      monteringsMetodeId: metodeId,
+      inkluderMonteringsMateriale: Boolean(metode?.tilhoerendeMateriale),
+    })
   }
 
   function opdaterLinje(id, del) {
@@ -450,6 +462,11 @@ export function OpgaveBygger({ tilbud, onChange }) {
               {tilbud.linjer.map((linje) => {
                 const spec = resultat.specifikation.find((punkt) => punkt.id === linje.id)
                 const metoder = monteringsMetoderForKategori(linje.kategori)
+                const valgtMetodeId = linje.monteringsMetodeId ?? metoder[0]?.id ?? null
+                const valgtMetode = findMonteringsMetode(valgtMetodeId)
+                const harMonteringsMateriale = Boolean(valgtMetode?.tilhoerendeMateriale)
+                const inkluderMonteringsMateriale =
+                  linje.inkluderMonteringsMateriale !== false && harMonteringsMateriale
                 return (
                   <li
                     key={linje.id}
@@ -479,26 +496,57 @@ export function OpgaveBygger({ tilbud, onChange }) {
                       </button>
                     </div>
                     {metoder.length > 0 ? (
-                      <label
-                        className="mt-2 block text-xs font-medium text-slate-500"
-                        htmlFor={`montering-${linje.id}`}
-                      >
-                        Montering / føringsvej
-                        <select
-                          id={`montering-${linje.id}`}
-                          className={felt}
-                          value={linje.monteringsMetodeId ?? metoder[0].id}
-                          onChange={(event) =>
-                            opdaterLinje(linje.id, { monteringsMetodeId: event.target.value })
-                          }
+                      <div className="mt-2">
+                        <label
+                          className="block text-xs font-medium text-slate-500"
+                          htmlFor={`montering-${linje.id}`}
                         >
-                          {metoder.map((metode) => (
-                            <option key={metode.id} value={metode.id}>
-                              {metode.navn}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                          Montering / føringsvej
+                          <select
+                            id={`montering-${linje.id}`}
+                            className={felt}
+                            value={valgtMetodeId ?? ""}
+                            onChange={(event) =>
+                              skiftMonteringsMetode(linje.id, event.target.value)
+                            }
+                          >
+                            {metoder.map((metode) => (
+                              <option key={metode.id} value={metode.id}>
+                                {metode.navn}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {harMonteringsMateriale ? (
+                          <label
+                            className="mt-2 flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700"
+                            htmlFor={`inkl-montering-${linje.id}`}
+                          >
+                            <input
+                              id={`inkl-montering-${linje.id}`}
+                              type="checkbox"
+                              className="mt-0.5 accent-amber-500"
+                              checked={inkluderMonteringsMateriale}
+                              onChange={(event) =>
+                                opdaterLinje(linje.id, {
+                                  inkluderMonteringsMateriale: event.target.checked,
+                                })
+                              }
+                            />
+                            <span className="min-w-0 leading-snug">
+                              Inkl. dåse/rør i indkøb
+                              <span className="mt-0.5 block text-[11px] text-slate-500">
+                                {valgtMetode.tilhoerendeMateriale.navn} (
+                                {kroner.format(valgtMetode.tilhoerendeMateriale.kostpris)}/
+                                {valgtMetode.tilhoerendeMateriale.enhed})
+                                {!inkluderMonteringsMateriale
+                                  ? " — slået fra (genbrug eksisterende)"
+                                  : ""}
+                              </span>
+                            </span>
+                          </label>
+                        ) : null}
+                      </div>
                     ) : null}
                     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <label className="text-xs font-medium text-slate-500" htmlFor={`antal-${linje.id}`}>

@@ -19,12 +19,20 @@
  */
 
 /**
+ * @typedef {Object} TilhoerendeMateriale
+ * @property {string} navn
+ * @property {"stk" | "m"} enhed
+ * @property {number} kostpris
+ */
+
+/**
  * @typedef {Object} MonteringsMetode
  * @property {string} id
  * @property {string} navn
  * @property {"punkt" | "kabel"} kategori
  * @property {number} tidsFaktor
- * @property {number} ekstraMaterialePris
+ * @property {number} ekstraMaterialePris Bagudkompatibilitet — spejler typisk tilhoerendeMateriale.kostpris
+ * @property {TilhoerendeMateriale | null} [tilhoerendeMateriale]
  */
 
 /**
@@ -119,27 +127,31 @@ export const monteringsMetoder = [
     kategori: "punkt",
     tidsFaktor: 1.0,
     ekstraMaterialePris: 0,
+    tilhoerendeMateriale: null,
   },
   {
     id: "paa-underlag",
     navn: "På underlag (synlig)",
     kategori: "punkt",
     tidsFaktor: 1.2,
-    ekstraMaterialePris: 35,
+    ekstraMaterialePris: 24,
+    tilhoerendeMateriale: { navn: "LK Fuga Underlag", enhed: "stk", kostpris: 24 },
   },
   {
     id: "forfradaase",
     navn: "Forfradåse (gips/plade)",
     kategori: "punkt",
     tidsFaktor: 1.4,
-    ekstraMaterialePris: 28,
+    ekstraMaterialePris: 18,
+    tilhoerendeMateriale: { navn: "LK Fuga Forfradåse", enhed: "stk", kostpris: 18 },
   },
   {
     id: "indmuret-rillet",
     navn: "Indmuret / rillet i væg",
     kategori: "punkt",
     tidsFaktor: 2.2,
-    ekstraMaterialePris: 45,
+    ekstraMaterialePris: 14,
+    tilhoerendeMateriale: { navn: "LK Fuga Indmuringsdåse", enhed: "stk", kostpris: 14 },
   },
   {
     id: "over-loft",
@@ -147,6 +159,7 @@ export const monteringsMetoder = [
     kategori: "kabel",
     tidsFaktor: 1.0,
     ekstraMaterialePris: 4,
+    tilhoerendeMateriale: { navn: "Kabelclips / fæste", enhed: "m", kostpris: 4 },
   },
   {
     id: "fiskes-hulmur",
@@ -154,6 +167,7 @@ export const monteringsMetoder = [
     kategori: "kabel",
     tidsFaktor: 1.5,
     ekstraMaterialePris: 6,
+    tilhoerendeMateriale: { navn: "Tomrør / fleksrør 16-20 mm", enhed: "m", kostpris: 6 },
   },
   {
     id: "synlig-kabelkanal",
@@ -161,20 +175,23 @@ export const monteringsMetoder = [
     kategori: "kabel",
     tidsFaktor: 1.4,
     ekstraMaterialePris: 24,
+    tilhoerendeMateriale: { navn: "Kabelkanal", enhed: "m", kostpris: 24 },
   },
   {
     id: "rillet-letbeton",
     navn: "Rillet i letbeton/gasbeton",
     kategori: "kabel",
     tidsFaktor: 1.8,
-    ekstraMaterialePris: 16,
+    ekstraMaterialePris: 6,
+    tilhoerendeMateriale: { navn: "Tomrør / fleksrør 16-20 mm", enhed: "m", kostpris: 6 },
   },
   {
     id: "rillet-mursten",
     navn: "Rillet i mursten/beton",
     kategori: "kabel",
     tidsFaktor: 2.5,
-    ekstraMaterialePris: 22,
+    ekstraMaterialePris: 6,
+    tilhoerendeMateriale: { navn: "Tomrør / fleksrør 16-20 mm", enhed: "m", kostpris: 6 },
   },
 ]
 
