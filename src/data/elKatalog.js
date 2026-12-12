@@ -4,7 +4,7 @@
 // men deres tidsfaktor indgår ikke i beregningen.
 
 /**
- * @typedef {"punkt" | "kabel" | "generel"} OpgaveKategori
+ * @typedef {"punkt" | "kabel" | "generel" | "ombygning"} OpgaveKategori
  */
 
 /**
@@ -12,11 +12,19 @@
  * @property {string} id
  * @property {string} navn
  * @property {string} beskrivelse
- * @property {"stk" | "m" | "time"} enhed
+ * @property {"stk" | "m" | "time" | "kreds" | "sæt"} enhed
  * @property {number} materialepris
  * @property {number} timer
  * @property {OpgaveKategori} kategori
  */
+
+/** Visningsrækkefølge og labels til katalogets kategorivælger. */
+export const katalogKategorier = [
+  { id: "punkt", label: "Punkter" },
+  { id: "kabel", label: "Kabel / føringsvej" },
+  { id: "generel", label: "Generelt" },
+  { id: "ombygning", label: "Ombygning & Demontering" },
+]
 
 /**
  * @typedef {Object} TilhoerendeMateriale
@@ -116,6 +124,55 @@ export const elKatalog = [
     materialepris: 265,
     timer: 0.75,
     kategori: "punkt",
+  },
+  // Ombygning & Demontering — materiale (dåser/muffer/blænding) er indbygget i kostprisen
+  {
+    id: "omstilling-korrespondance-genbrug",
+    navn: "Omstilling af korrespondance → 2× 1-polet (genbrug)",
+    beskrivelse:
+      "Udmåling af mellemledninger og omkobling i dåser, så hvert tryk styrer sit eget udtag",
+    enhed: "kreds",
+    materialepris: 35,
+    timer: 0.85,
+    kategori: "ombygning",
+  },
+  {
+    id: "omstilling-korrespondance-nye-afbrydere",
+    navn: "Omstilling af korrespondance → 2× nye Fuga 1-polet",
+    beskrivelse: "Udmåling, omkobling og udskiftning til 2 nye 1-polet afbrydere",
+    enhed: "kreds",
+    materialepris: 165,
+    timer: 0.95,
+    kategori: "ombygning",
+  },
+  {
+    id: "demontering-blaending",
+    navn: "Demontering & blænding af kontakt/udtag",
+    beskrivelse:
+      "Afmontering, sikring/sløjfning af gennemgående ledere og montering af blænddæksel",
+    enhed: "stk",
+    materialepris: 38,
+    timer: 0.3,
+    kategori: "ombygning",
+  },
+  {
+    id: "flytning-kontakt",
+    navn: "Flytning af stikkontakt/afbryder til ny væg",
+    beskrivelse: "Flytning til ny placering inkl. hulboring, dåse og fremføring",
+    enhed: "stk",
+    materialepris: 55,
+    timer: 0.65,
+    kategori: "ombygning",
+  },
+  {
+    id: "opdeling-lampeudtag",
+    navn: "Opdeling af lampeudtag til 2 udtag",
+    beskrivelse:
+      "Opdeling og fremføring af tændledning/nul/PE til hver side af ny skillevæg",
+    enhed: "sæt",
+    materialepris: 180,
+    timer: 1.15,
+    kategori: "ombygning",
   },
 ]
 
@@ -454,6 +511,14 @@ export const rundgangTjekliste = [
     kategori: "Rum & Omfang",
     foreslaaetBesvaerlighed: "traengt-aeldre",
   },
+  {
+    id: "ombygning-rumopdeling",
+    tekst: "Ombygning / rumopdeling (omkobling af eksisterende kredse & blænding)",
+    kategori: "Rum & Omfang",
+    tidsTillaegProcent: 5,
+    tillaegGruppe: "projektering",
+    tillaegForklaring: "Udmåling af eksisterende ledninger og gamle farvekoder i dåser",
+  },
 
   // Adgang & Logistik
   {
@@ -596,6 +661,10 @@ export function autoTilvalgFraRundgang(afkrydsedeIds) {
 export function monteringsMetoderForKategori(kategori) {
   if (kategori !== "punkt" && kategori !== "kabel") return []
   return monteringsMetoder.filter((metode) => metode.kategori === kategori)
+}
+
+export function katalogPosterForKategori(kategoriId) {
+  return elKatalog.filter((post) => post.kategori === kategoriId)
 }
 
 export function standardMonteringsMetodeId(kategori) {

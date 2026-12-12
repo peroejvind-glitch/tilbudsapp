@@ -1,8 +1,9 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import {
   besvaerlighedsGrader,
-  elKatalog,
   findMonteringsMetode,
+  katalogKategorier,
+  katalogPosterForKategori,
   monteringsMetoderForKategori,
   standardMonteringsMetodeId,
 } from "../data/elKatalog.js"
@@ -23,6 +24,8 @@ const enheder = [
   { value: "stk", label: "stk" },
   { value: "m", label: "m" },
   { value: "time", label: "time" },
+  { value: "kreds", label: "kreds" },
+  { value: "sæt", label: "sæt" },
 ]
 
 const felt =
@@ -188,6 +191,9 @@ export function PrisHovedtal({ resultat, variant = "light" }) {
 }
 
 export function OpgaveBygger({ tilbud, onChange }) {
+  const [katalogKategoriId, setKatalogKategoriId] = useState("punkt")
+  const aktiveKatalogPoster = katalogPosterForKategori(katalogKategoriId)
+
   useEffect(() => {
     onChange((nu) => {
       const naeste = { ...nu }
@@ -413,29 +419,65 @@ export function OpgaveBygger({ tilbud, onChange }) {
             Katalog
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Kostpris ekskl. moms. Avancen regnes med på tilbuddet.
+            Kostpris ekskl. moms. Avancen regnes med på tilbuddet. Ombygning har dåser/muffer
+            indbygget — uden ekstra monteringstillæg.
           </p>
-          <ul className="mt-3 grid gap-2">
-            {elKatalog.map((post) => (
-              <li key={post.id}>
+          <div
+            className="mt-3 flex flex-wrap gap-1.5"
+            role="tablist"
+            aria-label="Katalogkategori"
+          >
+            {katalogKategorier.map((kategori) => {
+              const antal = katalogPosterForKategori(kategori.id).length
+              const aktiv = katalogKategoriId === kategori.id
+              return (
                 <button
+                  key={kategori.id}
                   type="button"
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm hover:border-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
-                  onClick={() => tilfoejFraKatalog(post)}
+                  role="tab"
+                  aria-selected={aktiv}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
+                    aktiv
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:border-amber-400"
+                  }`}
+                  onClick={() => setKatalogKategoriId(kategori.id)}
                 >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-slate-900">{post.navn}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">
-                      {post.beskrivelse}. {kroner.format(post.materialepris)} ·{" "}
-                      {tal.format(post.timer)} t pr. {post.enhed}
-                    </span>
-                  </span>
-                  <span className="shrink-0 rounded-md bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950">
-                    Tilføj
+                  {kategori.label}
+                  <span className={`ml-1 tabular-nums ${aktiv ? "text-amber-300" : "text-slate-400"}`}>
+                    {antal}
                   </span>
                 </button>
+              )
+            })}
+          </div>
+          <ul className="mt-3 grid gap-2" role="tabpanel">
+            {aktiveKatalogPoster.length === 0 ? (
+              <li className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-5 text-center text-sm text-slate-500">
+                Ingen poster i denne kategori.
               </li>
-            ))}
+            ) : (
+              aktiveKatalogPoster.map((post) => (
+                <li key={post.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm hover:border-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+                    onClick={() => tilfoejFraKatalog(post)}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-slate-900">{post.navn}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">
+                        {post.beskrivelse}. {kroner.format(post.materialepris)} ·{" "}
+                        {tal.format(post.timer)} t pr. {post.enhed}
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-md bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950">
+                      Tilføj
+                    </span>
+                  </button>
+                </li>
+              ))
+            )}
           </ul>
         </section>
 
