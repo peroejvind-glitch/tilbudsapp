@@ -1,32 +1,111 @@
-const PIN_KEY = "eltilbud-app-pin"
+const PASSWORD_KEY = "eltilbud-app-password"
+const AUTH_OK_KEY = "eltilbud-auth-ok"
+const LEGACY_PIN_KEY = "eltilbud-app-pin"
 
-export function laesAppPin() {
+export const AUTH_CLEARED_EVENT = "eltilbud-auth-cleared"
+
+export function laesAppPassword() {
   try {
-    return localStorage.getItem(PIN_KEY) ?? ""
+    const gemt = localStorage.getItem(PASSWORD_KEY)
+    if (gemt != null) return gemt
+    // Migrér evt. gammel PIN-nøgle
+    const legacy = localStorage.getItem(LEGACY_PIN_KEY)
+    if (legacy) {
+      localStorage.setItem(PASSWORD_KEY, legacy)
+      localStorage.setItem(AUTH_OK_KEY, "1")
+      localStorage.removeItem(LEGACY_PIN_KEY)
+      return legacy
+    }
+    return ""
   } catch {
     return ""
   }
 }
 
-export function gemAppPin(pin) {
+export function erAutentificeret() {
   try {
-    if (pin) localStorage.setItem(PIN_KEY, pin)
-    else localStorage.removeItem(PIN_KEY)
+    if (localStorage.getItem(AUTH_OK_KEY) === "1") return true
+    // Bagudkompatibilitet: gemt PIN/password uden auth-flag
+    const kode = localStorage.getItem(PASSWORD_KEY) || localStorage.getItem(LEGACY_PIN_KEY)
+    return Boolean(kode)
+  } catch {
+    return false
+  }
+}
+
+export function gemAppPassword(password) {
+  try {
+    if (password != null && password !== "") {
+      localStorage.setItem(PASSWORD_KEY, password)
+      localStorage.setItem(AUTH_OK_KEY, "1")
+    } else {
+      localStorage.removeItem(PASSWORD_KEY)
+      localStorage.removeItem(AUTH_OK_KEY)
+      localStorage.removeItem(LEGACY_PIN_KEY)
+    }
   } catch {
     // ignore
   }
 }
 
+function markérGodkendt(password) {
+  try {
+    localStorage.setItem(PASSWORD_KEY, password ?? "")
+    localStorage.setItem(AUTH_OK_KEY, "1")
+    localStorage.removeItem(LEGACY_PIN_KEY)
+  } catch {
+    // ignore
+  }
+}
+
+function rydAuth() {
+  try {
+    localStorage.removeItem(PASSWORD_KEY)
+    localStorage.removeItem(AUTH_OK_KEY)
+    localStorage.removeItem(LEGACY_PIN_KEY)
+  } catch {
+    // ignore
+  }
+}
+
+/** @deprecated Brug laesAppPassword */
+export function laesAppPin() {
+  return laesAppPassword()
+}
+
+/** @deprecated Brug gemAppPassword */
+export function gemAppPin(pin) {
+  gemAppPassword(pin)
+}
+
+function rydAuthVed401(response) {
+  if (response.status !== 401) return
+  rydAuth()
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AUTH_CLEARED_EVENT))
+  }
+}
+
 function headers(ekstra = {}) {
-  const pin = laesAppPin()
+  const password = laesAppPassword()
   return {
     "Content-Type": "application/json",
-    ...(pin ? { "x-app-pin": pin } : {}),
+    ...(password ? { "x-app-password": password } : {}),
+    ...ekstra,
+  }
+}
+
+function authHeadersUdenJson(ekstra = {}) {
+  const password = laesAppPassword()
+  return {
+    ...(password ? { "x-app-password": password } : {}),
     ...ekstra,
   }
 }
 
 async function parseSvar(response) {
+  rydAuthVed401(response)
+
   const contentType = response.headers.get("content-type") || ""
   const tekst = await response.text()
   const serUdSomHtml =
@@ -47,12 +126,36 @@ async function parseSvar(response) {
   if (!response.ok) {
     const fejl =
       data?.fejl ||
-      (response.status === 404
-        ? "Sky-API ikke fundet (HTTP 404). Deploy Cloudflare Worker + D1."
-        : `HTTP ${response.status}`)
+      (response.status === 401
+        ? "Unauthorized"
+        : response.status === 404
+          ? "Sky-API ikke fundet (HTTP 404). Deploy Cloudflare Worker + D1."
+          : `HTTP ${response.status}`)
     throw new Error(fejl)
   }
   return data
+}
+
+/**
+ * POST /api/login — godkender adgangskode og gemmer den lokalt ved succes.
+ * @param {string} password
+ */
+export async function logInd(password) {
+  const response = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  })
+  const data = await parseSvar(response)
+  markérGodkendt(password)
+  return data
+}
+
+export function logUd() {
+  rydAuth()
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AUTH_CLEARED_EVENT))
+  }
 }
 
 export async function hentSagerListe() {
@@ -94,7 +197,6 @@ export async function sletSagISky(id) {
 export async function transskriberLyd(audioBlob, opts = {}) {
   const filnavn = typeof opts === "string" ? opts : opts.filnavn || "gennemgang.webm"
   const kunTekst = typeof opts === "string" ? false : opts.kunTekst !== false
-  const pin = laesAppPin()
   const form = new FormData()
   const type = audioBlob?.type || "audio/webm"
   const endelse = type.includes("mp4") || type.includes("m4a") ? "m4a" : "webm"
@@ -104,10 +206,7 @@ export async function transskriberLyd(audioBlob, opts = {}) {
   const qs = kunTekst ? "?kunTekst=true" : ""
   const response = await fetch(`/api/transskriber${qs}`, {
     method: "POST",
-    headers: {
-      ...(pin ? { "x-app-pin": pin } : {}),
-      // Lad browseren sætte multipart boundary — undgå Content-Type: application/json
-    },
+    headers: authHeadersUdenJson(),
     body: form,
   })
   return parseSvar(response)

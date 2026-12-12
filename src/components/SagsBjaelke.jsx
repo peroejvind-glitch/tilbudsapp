@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react"
 import {
-  gemAppPin,
   hentSag,
   hentSagerListe,
-  laesAppPin,
   sletSagISky,
 } from "../utils/sagerApi.js"
 import {
@@ -21,24 +19,6 @@ const datoTekst = new Intl.DateTimeFormat("da-DK", {
   dateStyle: "medium",
   timeStyle: "short",
 })
-
-function GearIkon({ className = "h-4 w-4" }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M19.4 13a7.7 7.7 0 0 0 .05-.99 7.7 7.7 0 0 0-.05-1l2.05-1.55a.5.5 0 0 0 .12-.64l-1.94-3.36a.5.5 0 0 0-.6-.22l-2.42.97a7.3 7.3 0 0 0-1.72-.99l-.36-2.57a.5.5 0 0 0-.5-.42h-3.88a.5.5 0 0 0-.5.42l-.36 2.57c-.61.24-1.18.57-1.72.99l-2.42-.97a.5.5 0 0 0-.6.22L2.38 8.82a.5.5 0 0 0 .12.64L4.55 11a7.7 7.7 0 0 0-.05 1c0 .33.02.66.05.99l-2.05 1.55a.5.5 0 0 0-.12.64l1.94 3.36a.5.5 0 0 0 .6.22l2.42-.97c.54.42 1.11.75 1.72.99l.36 2.57a.5.5 0 0 0 .5.42h3.88a.5.5 0 0 0 .5-.42l.36-2.57c.61-.24 1.18-.57 1.72-.99l2.42.97a.5.5 0 0 0 .6-.22l1.94-3.36a.5.5 0 0 0-.12-.64L19.4 13Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
 
 /**
  * @param {{
@@ -63,8 +43,6 @@ export function SagsBjaelke({
   gemmer = false,
 }) {
   const [hentAaben, setHentAaben] = useState(false)
-  const [pinAaben, setPinAaben] = useState(false)
-  const [pinVaerdi, setPinVaerdi] = useState(() => laesAppPin())
   const [liste, setListe] = useState([])
   const [henter, setHenter] = useState(false)
   const [fejl, setFejl] = useState("")
@@ -110,11 +88,6 @@ export function SagsBjaelke({
     } catch (err) {
       setFejl(err?.message || "Kunne ikke slette sag")
     }
-  }
-
-  function gemPin() {
-    gemAppPin(pinVaerdi.trim())
-    setPinAaben(false)
   }
 
   return (
@@ -180,53 +153,8 @@ export function SagsBjaelke({
           >
             Ny sag
           </button>
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-amber-400 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
-            aria-label="Adgangs-PIN"
-            title="Adgangs-PIN til skyen"
-            onClick={() => {
-              setPinVaerdi(laesAppPin())
-              setPinAaben((v) => !v)
-            }}
-          >
-            <GearIkon />
-          </button>
         </div>
       </div>
-
-      {pinAaben ? (
-        <div className="border-t border-slate-800 bg-slate-900/80 px-4 py-3 sm:px-6">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-2">
-            <label className="block min-w-[12rem] flex-1 text-xs text-slate-400" htmlFor="app-pin">
-              Adgangs-PIN (valgfri)
-              <input
-                id="app-pin"
-                type="password"
-                autoComplete="off"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-500"
-                value={pinVaerdi}
-                onChange={(event) => setPinVaerdi(event.target.value)}
-                placeholder="Samme som APP_PIN i Cloudflare"
-              />
-            </label>
-            <button
-              type="button"
-              className="rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-slate-950"
-              onClick={gemPin}
-            >
-              Gem PIN
-            </button>
-            <button
-              type="button"
-              className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300"
-              onClick={() => setPinAaben(false)}
-            >
-              Luk
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       {hentAaben ? (
         <div className="border-t border-slate-800 bg-slate-900/90 px-4 py-3 sm:px-6">
