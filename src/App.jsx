@@ -5,6 +5,7 @@ import {
   ProjektdokumentVisning,
 } from "./components/Projektdokument.jsx"
 import { RundgangTjekliste } from "./components/RundgangTjekliste.jsx"
+import { TavleDokumentation } from "./components/TavleDokumentation.jsx"
 import { TilbudsVisning } from "./components/TilbudsVisning.jsx"
 import { beregnTilbud } from "./utils/beregnTilbud.js"
 
@@ -228,8 +229,13 @@ export default function App() {
       under: "Print til opgaven",
     },
     {
+      id: "tavle",
+      titel: "3. Tavle & Slutkontrol",
+      under: "Kabellog & skema",
+    },
+    {
       id: "salg",
-      titel: "3. Salgsfase",
+      titel: "4. Salgsfase",
       under: "Tilbud & rabat",
     },
   ]
@@ -277,6 +283,17 @@ export default function App() {
         <div className="fase-paneler grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,440px)_1fr] lg:items-start">
           <ProjektdokumentPanel tilbud={tilbud} onChange={setTilbud} />
           <ProjektdokumentVisning tilbud={tilbud} />
+        </div>
+      ) : null}
+
+      {fase === "tavle" ? (
+        <div className="fase-paneler flex min-h-0 flex-1 flex-col">
+          <TavleDokumentation
+            kundeAdresseForudfyld={[tilbud.kundenavn, tilbud.adresse]
+              .map((v) => (typeof v === "string" ? v.trim() : ""))
+              .filter(Boolean)
+              .join(" — ")}
+          />
         </div>
       ) : null}
 
