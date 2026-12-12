@@ -68,7 +68,7 @@ export function TilbudsVisning({ tilbud }) {
   return (
     <section
       aria-label="Kundetilbud"
-      className="quote-panel min-h-0 min-w-0 bg-desk lg:h-full lg:overflow-y-auto lg:overscroll-contain"
+      className="quote-panel panel-scroll min-h-0 min-w-0 bg-desk"
     >
       <div className="no-print sticky top-0 z-10 flex justify-end border-b border-line/80 bg-desk/95 px-4 py-3 backdrop-blur sm:px-8">
         <button

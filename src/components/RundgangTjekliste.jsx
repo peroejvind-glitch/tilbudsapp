@@ -15,6 +15,18 @@ function grupperEfterKategori(punkter) {
   return [...grupper.entries()]
 }
 
+function anvendRundgang(afkrydset, ekstra = {}) {
+  const anbefalet = anbefalBesvaerlighedFraRundgang(afkrydset)
+  const autoTilvalg = autoTilvalgFraRundgang(afkrydset)
+  return {
+    ...ekstra,
+    rundgangAfkrydset: afkrydset,
+    besvaerlighedsGradId: anbefalet.id,
+    ...(autoTilvalg.inkluderServicevogn ? { inkluderServicevogn: true } : {}),
+    ...(autoTilvalg.inkluderSlutkontrol ? { inkluderSlutkontrol: true } : {}),
+  }
+}
+
 export function RundgangTjekliste({ tilbud, onChange }) {
   const afkrydset = Array.isArray(tilbud.rundgangAfkrydset) ? tilbud.rundgangAfkrydset : []
   const noter = typeof tilbud.rundgangsNoter === "string" ? tilbud.rundgangsNoter : ""
@@ -25,10 +37,6 @@ export function RundgangTjekliste({ tilbud, onChange }) {
   const antalAfkrydset = afkrydset.filter((id) =>
     rundgangTjekliste.some((punkt) => punkt.id === id),
   ).length
-  const erOverfoert =
-    tilbud.besvaerlighedsGradId === anbefalet.id &&
-    (!autoTilvalg.inkluderServicevogn || Boolean(tilbud.inkluderServicevogn)) &&
-    (!autoTilvalg.inkluderSlutkontrol || Boolean(tilbud.inkluderSlutkontrol))
 
   function skiftPunkt(id, checked) {
     onChange((nu) => {
@@ -36,23 +44,14 @@ export function RundgangTjekliste({ tilbud, onChange }) {
       const naeste = checked
         ? [...new Set([...nuværende, id])]
         : nuværende.filter((punktId) => punktId !== id)
-      return { ...nu, rundgangAfkrydset: naeste }
+      return { ...nu, ...anvendRundgang(naeste) }
     })
-  }
-
-  function overfoerAnbefaling() {
-    onChange((nu) => ({
-      ...nu,
-      besvaerlighedsGradId: anbefalet.id,
-      ...(autoTilvalg.inkluderServicevogn ? { inkluderServicevogn: true } : {}),
-      ...(autoTilvalg.inkluderSlutkontrol ? { inkluderSlutkontrol: true } : {}),
-    }))
   }
 
   function nulstilRundgang() {
     onChange((nu) => ({
       ...nu,
-      rundgangAfkrydset: [],
+      ...anvendRundgang([]),
       rundgangsNoter: "",
     }))
   }
@@ -60,71 +59,70 @@ export function RundgangTjekliste({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Rundgangs-tjekliste"
-      className="no-print flex h-auto min-h-0 flex-col border-b border-white/10 bg-bench-raised text-cream lg:h-full lg:border-b-0 lg:border-r"
+      className="no-print flex min-h-0 w-full flex-col border-b border-white/10 bg-bench-raised text-cream lg:border-b-0 lg:border-r"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 pb-10">
-        <header className="mb-5">
-          <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">
-            Besigtigelse
-          </p>
-          <h2 className="mt-1 font-serif text-3xl text-cream">Rundgang</h2>
-          <p className="mt-2 text-sm text-cream/75">
-            Grundig afkrydsning til nyt projekt. Brug listen som basis for omfang, risici og
-            tilbud.
-          </p>
-          <p className="mt-3 text-xs text-cream/65" aria-live="polite">
-            {antalAfkrydset} af {totalPunkter} punkter afkrydset
-          </p>
-          <div
-            className="mt-2 h-1.5 overflow-hidden rounded-full bg-bench"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={totalPunkter}
-            aria-valuenow={antalAfkrydset}
-            aria-label="Fremdrift på rundgang"
-          >
-            <div
-              className="h-full rounded-full bg-copper transition-[width] duration-200"
-              style={{
-                width: `${totalPunkter === 0 ? 0 : (antalAfkrydset / totalPunkter) * 100}%`,
-              }}
-            />
+      <div className="shrink-0 border-b border-white/10 px-5 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">
+              Besigtigelse
+            </p>
+            <h2 className="mt-1 font-serif text-2xl text-cream sm:text-3xl">Rundgang</h2>
           </div>
-        </header>
-
-        <div className="sticky top-0 z-10 -mx-1 mb-5 rounded-lg border border-copper/40 bg-bench/95 px-4 py-3 backdrop-blur">
-          <p className="text-xs tracking-wide text-cream/65 uppercase">Anbefalet besværlighed</p>
-          <p className="mt-1 font-serif text-2xl text-cream">{anbefalet.navn}</p>
-          <p className="mt-1 text-xs text-cream/65">
-            Faktor {anbefalet.faktor.toLocaleString("da-DK")}
+          <button
+            type="button"
+            className="shrink-0 rounded-md border border-white/20 px-2.5 py-1.5 text-xs font-semibold text-cream/80 hover:border-copper hover:text-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-default disabled:opacity-40"
+            disabled={antalAfkrydset === 0 && !noter.trim()}
+            onClick={nulstilRundgang}
+          >
+            Nulstil
+          </button>
+        </div>
+        <p className="mt-2 text-sm text-cream/75">
+          Afkryds på stedet. Besværlighed sættes automatisk ud fra listen.
+        </p>
+        <p className="mt-2 text-xs text-cream/65" aria-live="polite">
+          {antalAfkrydset} af {totalPunkter} punkter
+        </p>
+        <div
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-bench"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={totalPunkter}
+          aria-valuenow={antalAfkrydset}
+          aria-label="Fremdrift på rundgang"
+        >
+          <div
+            className="h-full rounded-full bg-copper transition-[width] duration-200"
+            style={{
+              width: `${totalPunkter === 0 ? 0 : (antalAfkrydset / totalPunkter) * 100}%`,
+            }}
+          />
+        </div>
+        <div className="mt-3 rounded-md border border-copper/35 bg-bench px-3 py-2">
+          <p className="text-[11px] tracking-wide text-cream/60 uppercase">Besværlighed</p>
+          <p className="mt-0.5 text-sm font-semibold text-cream">
+            {anbefalet.navn}
+            <span className="ml-2 font-normal text-cream/65">
+              · faktor {anbefalet.faktor.toLocaleString("da-DK")}
+            </span>
           </p>
           {(autoTilvalg.inkluderServicevogn || autoTilvalg.inkluderSlutkontrol) && (
-            <ul className="mt-2 grid gap-1 text-xs text-cream/80">
-              {autoTilvalg.inkluderServicevogn ? <li>Foreslår servicevogn/kørsel</li> : null}
-              {autoTilvalg.inkluderSlutkontrol ? <li>Foreslår lovpligtig slutkontrol</li> : null}
-            </ul>
+            <p className="mt-1 text-xs text-cream/70">
+              {[
+                autoTilvalg.inkluderServicevogn ? "servicevogn" : null,
+                autoTilvalg.inkluderSlutkontrol ? "slutkontrol" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}{" "}
+              tilvalgt
+            </p>
           )}
-          <div className="mt-3 grid gap-2">
-            <button
-              type="button"
-              className="w-full rounded-md bg-copper px-3 py-2 text-sm font-semibold text-cream hover:bg-copper/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-default disabled:opacity-60"
-              disabled={erOverfoert && afkrydset.length === 0}
-              onClick={overfoerAnbefaling}
-            >
-              {erOverfoert ? "Anbefaling er overført" : "Overfør anbefaling til beregner"}
-            </button>
-            <button
-              type="button"
-              className="w-full rounded-md border border-white/20 px-3 py-2 text-xs font-semibold text-cream/80 hover:border-copper hover:text-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-default disabled:opacity-40"
-              disabled={antalAfkrydset === 0 && !noter.trim()}
-              onClick={nulstilRundgang}
-            >
-              Nulstil rundgang (nyt projekt)
-            </button>
-          </div>
         </div>
+      </div>
 
-        <div className="grid gap-6">
+      <div className="panel-scroll min-h-0 flex-1 px-5 py-4 pb-10">
+        <div className="grid gap-5">
           {grupper.map(([kategori, punkter]) => {
             const kategoriAfkrydset = punkter.filter((punkt) => afkrydset.includes(punkt.id)).length
             return (
@@ -157,16 +155,7 @@ export function RundgangTjekliste({ tilbud, onChange }) {
                             checked={checked}
                             onChange={(event) => skiftPunkt(punkt.id, event.target.checked)}
                           />
-                          <span className="min-w-0">
-                            <span className="block leading-snug">{punkt.tekst}</span>
-                            {punkt.foreslaaetBesvaerlighed || punkt.autoTilvalg ? (
-                              <span className="mt-1 block text-xs text-cream/55">
-                                {punkt.foreslaaetBesvaerlighed
-                                  ? "Påvirker besværlighed"
-                                  : "Foreslår tilvalg"}
-                              </span>
-                            ) : null}
-                          </span>
+                          <span className="min-w-0 leading-snug">{punkt.tekst}</span>
                         </label>
                       </li>
                     )
