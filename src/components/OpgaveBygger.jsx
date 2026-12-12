@@ -62,6 +62,10 @@ export function OpgaveBygger({ tilbud, onChange }) {
         naeste.rundgangsNoter = ""
         aendret = true
       }
+      if (nu.projektBilleder == null) {
+        naeste.projektBilleder = []
+        aendret = true
+      }
 
       return aendret ? naeste : nu
     })

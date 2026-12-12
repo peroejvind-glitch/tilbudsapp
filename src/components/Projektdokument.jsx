@@ -1,0 +1,511 @@
+import { useEffect, useRef, useState } from "react"
+import { findBesvaerlighedsGrad, rundgangTjekliste } from "../data/elKatalog.js"
+import { beregnTilbud } from "../utils/beregnTilbud.js"
+
+const kroner = new Intl.NumberFormat("da-DK", {
+  style: "currency",
+  currency: "DKK",
+})
+
+const tal = new Intl.NumberFormat("da-DK", {
+  maximumFractionDigits: 2,
+})
+
+const datoTekst = new Intl.DateTimeFormat("da-DK", {
+  dateStyle: "long",
+  timeZone: "Europe/Copenhagen",
+})
+
+const MAX_BILLEDER = 8
+const MAX_BILLEDE_BYTES = 2_500_000
+
+function dokumentnummer(dato = new Date()) {
+  const dele = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Copenhagen",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(dato)
+  return `ARB-${dele.replaceAll("-", "")}`
+}
+
+function antalTekst(antal, enhed) {
+  const vist = tal.format(antal)
+  if (enhed === "time") return `${vist} ${antal === 1 ? "time" : "timer"}`
+  return `${vist} ${enhed}`
+}
+
+function grupperAfkrydset(afkrydset) {
+  const ids = new Set(Array.isArray(afkrydset) ? afkrydset : [])
+  /** @type {Map<string, typeof rundgangTjekliste>} */
+  const grupper = new Map()
+  for (const punkt of rundgangTjekliste) {
+    if (!ids.has(punkt.id)) continue
+    const liste = grupper.get(punkt.kategori) ?? []
+    liste.push(punkt)
+    grupper.set(punkt.kategori, liste)
+  }
+  return [...grupper.entries()]
+}
+
+function materialerTilBestilling(linjer) {
+  /** @type {Map<string, { navn: string, enhed: string, antal: number, kostpris: number }>} */
+  const map = new Map()
+  for (const linje of Array.isArray(linjer) ? linjer : []) {
+    const navn = typeof linje.navn === "string" && linje.navn.trim() ? linje.navn.trim() : "Uden navn"
+    const enhed = linje.enhed || "stk"
+    const antal = Number(linje.antal) || 0
+    const kostpris = Number(linje.materialepris) || 0
+    if (antal <= 0) continue
+    const noegle = `${navn}|${enhed}|${kostpris}`
+    const eksisterende = map.get(noegle)
+    if (eksisterende) {
+      eksisterende.antal += antal
+    } else {
+      map.set(noegle, { navn, enhed, antal, kostpris })
+    }
+  }
+  return [...map.values()]
+}
+
+function laesBilledeSomDataUrl(fil) {
+  return new Promise((resolve, reject) => {
+    const laeser = new FileReader()
+    laeser.onload = () => resolve(String(laeser.result ?? ""))
+    laeser.onerror = () => reject(new Error("Kunne ikke læse billedet"))
+    laeser.readAsDataURL(fil)
+  })
+}
+
+async function skalerBillede(dataUrl, maxSide = 1600) {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      const stoerst = Math.max(img.width, img.height)
+      if (stoerst <= maxSide) {
+        resolve(dataUrl)
+        return
+      }
+      const faktor = maxSide / stoerst
+      const bredde = Math.round(img.width * faktor)
+      const hoejde = Math.round(img.height * faktor)
+      const canvas = document.createElement("canvas")
+      canvas.width = bredde
+      canvas.height = hoejde
+      const ctx = canvas.getContext("2d")
+      if (!ctx) {
+        resolve(dataUrl)
+        return
+      }
+      ctx.drawImage(img, 0, 0, bredde, hoejde)
+      resolve(canvas.toDataURL("image/jpeg", 0.82))
+    }
+    img.onerror = () => resolve(dataUrl)
+    img.src = dataUrl
+  })
+}
+
+export function ProjektdokumentPanel({ tilbud, onChange }) {
+  const inputRef = useRef(null)
+  const [fejl, setFejl] = useState("")
+  const billeder = Array.isArray(tilbud.projektBilleder) ? tilbud.projektBilleder : []
+
+  async function tilfoejBilleder(fileList) {
+    const filer = [...(fileList ?? [])].filter((fil) => fil.type.startsWith("image/"))
+    if (filer.length === 0) return
+
+    setFejl("")
+    const plads = MAX_BILLEDER - billeder.length
+    if (plads <= 0) {
+      setFejl(`Højst ${MAX_BILLEDER} billeder.`)
+      return
+    }
+
+    const valgte = filer.slice(0, plads)
+    /** @type {{ id: string, navn: string, dataUrl: string, caption: string }[]} */
+    const nye = []
+
+    for (const fil of valgte) {
+      if (fil.size > MAX_BILLEDE_BYTES) {
+        setFejl(`"${fil.name}" er for stort (max ca. 2,5 MB).`)
+        continue
+      }
+      try {
+        const raa = await laesBilledeSomDataUrl(fil)
+        const dataUrl = await skalerBillede(raa)
+        nye.push({
+          id: crypto.randomUUID(),
+          navn: fil.name,
+          dataUrl,
+          caption: "",
+        })
+      } catch {
+        setFejl(`Kunne ikke indlæse "${fil.name}".`)
+      }
+    }
+
+    if (nye.length === 0) return
+    onChange((nu) => ({
+      ...nu,
+      projektBilleder: [...(Array.isArray(nu.projektBilleder) ? nu.projektBilleder : []), ...nye],
+    }))
+  }
+
+  function fjernBillede(id) {
+    onChange((nu) => ({
+      ...nu,
+      projektBilleder: (Array.isArray(nu.projektBilleder) ? nu.projektBilleder : []).filter(
+        (billede) => billede.id !== id,
+      ),
+    }))
+  }
+
+  function opdaterCaption(id, caption) {
+    onChange((nu) => ({
+      ...nu,
+      projektBilleder: (Array.isArray(nu.projektBilleder) ? nu.projektBilleder : []).map((billede) =>
+        billede.id === id ? { ...billede, caption } : billede,
+      ),
+    }))
+  }
+
+  return (
+    <aside
+      aria-label="Projektdokument-styring"
+      className="no-print flex min-h-0 w-full flex-col bg-bench text-cream"
+    >
+      <div className="panel-scroll min-h-0 flex-1 px-5 py-6">
+        <header className="mb-6">
+          <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">
+            Arbejdsdokument
+          </p>
+          <h1 className="mt-1 font-serif text-4xl text-cream">Projektdokument</h1>
+          <p className="mt-2 text-sm text-cream/75">
+            Samler rundgang, omfang, materialer, ca. tid/pris og fotos til et printbart ark, du kan
+            tage med på opgaven.
+          </p>
+        </header>
+
+        <button
+          type="button"
+          className="w-full rounded-md bg-copper px-4 py-3 text-sm font-semibold text-cream hover:bg-copper/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+          onClick={() => window.print()}
+        >
+          Udskriv / gem som PDF
+        </button>
+
+        <section className="mt-6" aria-labelledby="dok-kunde-titel">
+          <h2 id="dok-kunde-titel" className="text-sm font-semibold text-cream">
+            Kunde på dokumentet
+          </h2>
+          <div className="mt-3 grid gap-3">
+            <label className="block text-xs text-cream/70" htmlFor="kundenavn-dok">
+              Kundenavn
+              <input
+                id="kundenavn-dok"
+                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                value={tilbud.kundenavn}
+                placeholder="Valgfrit"
+                onChange={(event) =>
+                  onChange((nu) => ({ ...nu, kundenavn: event.target.value }))
+                }
+              />
+            </label>
+            <label className="block text-xs text-cream/70" htmlFor="adresse-dok">
+              Opgaveadresse
+              <input
+                id="adresse-dok"
+                className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
+                value={tilbud.adresse}
+                placeholder="Valgfrit"
+                onChange={(event) =>
+                  onChange((nu) => ({ ...nu, adresse: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="mt-6" aria-labelledby="fotos-titel">
+          <h2 id="fotos-titel" className="text-sm font-semibold text-cream">
+            Fotos til dokumentet
+          </h2>
+          <p className="mt-1 text-xs text-cream/65">
+            Tavle, føringsveje, adgangsforhold m.m. Max {MAX_BILLEDER} billeder.
+          </p>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            onChange={(event) => {
+              void tilfoejBilleder(event.target.files)
+              event.target.value = ""
+            }}
+          />
+          <button
+            type="button"
+            className="mt-3 w-full rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:border-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+            onClick={() => inputRef.current?.click()}
+          >
+            Tilføj billeder
+          </button>
+          {fejl ? <p className="mt-2 text-xs text-copper">{fejl}</p> : null}
+
+          {billeder.length > 0 ? (
+            <ul className="mt-3 grid gap-3">
+              {billeder.map((billede) => (
+                <li key={billede.id} className="rounded-md bg-bench-raised p-2">
+                  <img
+                    src={billede.dataUrl}
+                    alt={billede.caption || billede.navn}
+                    className="h-28 w-full rounded object-cover"
+                  />
+                  <label className="mt-2 block text-xs text-cream/70" htmlFor={`cap-${billede.id}`}>
+                    Billedtekst
+                    <input
+                      id={`cap-${billede.id}`}
+                      className="mt-1 w-full rounded-md bg-cream px-2 py-1.5 text-sm text-ink outline-none"
+                      value={billede.caption}
+                      placeholder={billede.navn}
+                      onChange={(event) => opdaterCaption(billede.id, event.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="mt-2 text-xs font-semibold text-copper hover:text-cream"
+                    onClick={() => fjernBillede(billede.id)}
+                  >
+                    Fjern
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-cream/65">Ingen fotos endnu.</p>
+          )}
+        </section>
+      </div>
+    </aside>
+  )
+}
+
+export function ProjektdokumentVisning({ tilbud }) {
+  const [stempel] = useState(() => new Date())
+  const resultat = beregnTilbud(tilbud)
+  const nummer = dokumentnummer(stempel)
+  const kundenavn = (tilbud.kundenavn ?? "").trim()
+  const adresse = (tilbud.adresse ?? "").trim()
+  const noter = (tilbud.rundgangsNoter ?? "").trim()
+  const besvaerlighed = findBesvaerlighedsGrad(tilbud.besvaerlighedsGradId ?? "standard")
+  const rundgangGrupper = grupperAfkrydset(tilbud.rundgangAfkrydset)
+  const materialer = materialerTilBestilling(tilbud.linjer)
+  const billeder = Array.isArray(tilbud.projektBilleder) ? tilbud.projektBilleder : []
+  const linjer = resultat.specifikation.filter((linje) => !linje.tilvalg)
+  const tilvalg = resultat.specifikation.filter((linje) => linje.tilvalg)
+
+  useEffect(() => {
+    const forrige = document.title
+    document.title = kundenavn ? `Projektdokument ${nummer} – ${kundenavn}` : `Projektdokument ${nummer}`
+    return () => {
+      document.title = forrige
+    }
+  }, [kundenavn, nummer])
+
+  return (
+    <section
+      aria-label="Projektdokument"
+      className="quote-panel panel-scroll min-h-0 min-w-0 bg-desk"
+    >
+      <div className="no-print sticky top-0 z-10 flex justify-end border-b border-line/80 bg-desk/95 px-4 py-3 backdrop-blur sm:px-8">
+        <button
+          type="button"
+          className="rounded-full bg-copper px-5 py-2.5 text-sm font-semibold text-cream hover:bg-bench focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+          onClick={() => window.print()}
+        >
+          Udskriv / gem som PDF
+        </button>
+      </div>
+
+      <div className="px-4 py-6 sm:px-8 sm:py-8">
+        <article className="sheet mx-auto max-w-3xl rounded-md border border-line bg-sheet px-5 py-7 shadow-[0_18px_50px_rgba(28,25,21,0.12)] sm:px-10 sm:py-10">
+          <header className="border-t-4 border-copper pt-5">
+            <p className="text-xs font-semibold tracking-[0.16em] text-copper uppercase">
+              Internt arbejdsdokument
+            </p>
+            <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+              <h2 className="font-serif text-4xl leading-none text-ink sm:text-5xl">
+                Projektdokument
+              </h2>
+              <p className="text-right text-sm text-muted">
+                {nummer}
+                <span className="mt-1 block">{datoTekst.format(stempel)}</span>
+              </p>
+            </div>
+          </header>
+
+          <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">Kunde</dt>
+              <dd>{kundenavn || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Adresse</dt>
+              <dd>{adresse || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Besværlighed</dt>
+              <dd>
+                {besvaerlighed.navn} (×{besvaerlighed.faktor.toLocaleString("da-DK")})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Formål</dt>
+              <dd>Printes og tages med på opgaven</dd>
+            </div>
+          </dl>
+
+          <section className="mt-8" aria-labelledby="dok-overblik">
+            <h3 id="dok-overblik" className="font-serif text-2xl text-ink">
+              Overblik
+            </h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-md border border-line px-3 py-3">
+                <p className="text-[11px] tracking-wide text-muted uppercase">Ca. tid</p>
+                <p className="mt-1 font-serif text-2xl text-ink">
+                  {tal.format(resultat.samledeTimer)} t
+                </p>
+                <p className="text-sm text-muted">
+                  ca. {tal.format(resultat.estimeretArbejdsdage)} arbejdsdage
+                </p>
+              </div>
+              <div className="rounded-md border border-line px-3 py-3">
+                <p className="text-[11px] tracking-wide text-muted uppercase">Materialer (indkøb)</p>
+                <p className="mt-1 font-serif text-2xl text-ink">
+                  {kroner.format(resultat.materialeKostpris)}
+                </p>
+              </div>
+              <div className="rounded-md border border-line px-3 py-3">
+                <p className="text-[11px] tracking-wide text-muted uppercase">Ca. salgspris</p>
+                <p className="mt-1 font-serif text-2xl text-ink">
+                  {kroner.format(resultat.totalInklMoms)}
+                </p>
+                <p className="text-sm text-muted">inkl. moms</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="mt-8" aria-labelledby="dok-omfang">
+            <h3 id="dok-omfang" className="font-serif text-2xl text-ink">
+              Omfang — hvad skal laves
+            </h3>
+            {linjer.length > 0 || tilvalg.length > 0 ? (
+              <ul className="mt-3 grid gap-3">
+                {[...linjer, ...tilvalg].map((linje) => (
+                  <li key={linje.id} className="border-b border-line pb-3">
+                    <p className="font-semibold text-ink">
+                      {linje.navn || "Fritekstlinje"}
+                      {linje.monteringsMetodeNavn ? ` (${linje.monteringsMetodeNavn})` : ""}
+                    </p>
+                    <p className="mt-1 text-sm text-muted">
+                      {antalTekst(linje.antal, linje.enhed)} · {tal.format(linje.timer)} t
+                      {linje.beskrivelse ? ` · ${linje.beskrivelse}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-muted">
+                Ingen opgavelinjer endnu. Tilføj dem i projekteringsfasen.
+              </p>
+            )}
+          </section>
+
+          <section className="mt-8" aria-labelledby="dok-materialer">
+            <h3 id="dok-materialer" className="font-serif text-2xl text-ink">
+              Materialer til bestilling
+            </h3>
+            {materialer.length > 0 ? (
+              <table className="mt-3 w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-ink text-[11px] tracking-wide text-muted uppercase">
+                    <th className="py-2 pr-2 font-semibold">Vare</th>
+                    <th className="py-2 pr-2 font-semibold">Antal</th>
+                    <th className="py-2 text-right font-semibold">Kostpris/enh.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {materialer.map((post) => (
+                    <tr key={`${post.navn}-${post.enhed}-${post.kostpris}`} className="border-b border-line">
+                      <td className="py-2 pr-2 font-semibold">{post.navn}</td>
+                      <td className="py-2 pr-2">{antalTekst(post.antal, post.enhed)}</td>
+                      <td className="py-2 text-right tabular-nums">{kroner.format(post.kostpris)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="mt-3 text-sm text-muted">Ingen materialer at bestille endnu.</p>
+            )}
+          </section>
+
+          <section className="mt-8" aria-labelledby="dok-rundgang">
+            <h3 id="dok-rundgang" className="font-serif text-2xl text-ink">
+              Rundgang — afkrydset på stedet
+            </h3>
+            {rundgangGrupper.length > 0 ? (
+              <div className="mt-3 grid gap-4">
+                {rundgangGrupper.map(([kategori, punkter]) => (
+                  <div key={kategori}>
+                    <p className="text-sm font-semibold text-ink">{kategori}</p>
+                    <ul className="mt-1 grid gap-1 text-sm text-muted">
+                      {punkter.map((punkt) => (
+                        <li key={punkt.id}>• {punkt.tekst}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">Ingen punkter afkrydset i rundgangen.</p>
+            )}
+            {noter ? (
+              <div className="mt-4 rounded-md border border-line bg-desk/40 px-3 py-3">
+                <p className="text-xs tracking-wide text-muted uppercase">Besigtigelsesnoter</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{noter}</p>
+              </div>
+            ) : null}
+          </section>
+
+          {billeder.length > 0 ? (
+            <section className="mt-8" aria-labelledby="dok-fotos">
+              <h3 id="dok-fotos" className="font-serif text-2xl text-ink">
+                Fotos
+              </h3>
+              <ul className="mt-3 grid gap-4 sm:grid-cols-2">
+                {billeder.map((billede) => (
+                  <li key={billede.id} className="break-inside-avoid">
+                    <img
+                      src={billede.dataUrl}
+                      alt={billede.caption || billede.navn}
+                      className="w-full rounded-md border border-line object-cover"
+                    />
+                    <p className="mt-1 text-sm text-muted">
+                      {billede.caption || billede.navn}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <p className="mt-8 text-xs leading-relaxed text-muted">
+            Internt dokument. Bruges til planlægning, materialebestilling og ca.-pris/tid til kunden.
+            Kundetilbuddet udskrives separat i salgsfasen.
+          </p>
+        </article>
+      </div>
+    </section>
+  )
+}

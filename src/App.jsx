@@ -1,5 +1,9 @@
 import { useState } from "react"
 import { OpgaveBygger } from "./components/OpgaveBygger.jsx"
+import {
+  ProjektdokumentPanel,
+  ProjektdokumentVisning,
+} from "./components/Projektdokument.jsx"
 import { RundgangTjekliste } from "./components/RundgangTjekliste.jsx"
 import { TilbudsVisning } from "./components/TilbudsVisning.jsx"
 import { beregnTilbud } from "./utils/beregnTilbud.js"
@@ -163,7 +167,7 @@ function Overblikskort({ tilbud }) {
     >
       <div className="mx-auto max-w-6xl">
         <p className="mb-2 text-xs text-muted">
-          Overblik over opgaven — tid, materialer og ca.-pris. Opdateres når du tilføjer linjer.
+          Overblik over opgaven — tid, materialer og ca.-pris. Samles i projektdokumentet til print.
           {!harLinjer ? " Tilføj opgaver til højre for at få tal her." : null}
         </p>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -206,10 +210,29 @@ export default function App() {
     linjer: [],
     rundgangAfkrydset: [],
     rundgangsNoter: "",
+    projektBilleder: [],
     besvaerlighedsGradId: "standard",
     inkluderServicevogn: false,
     inkluderSlutkontrol: false,
   })
+
+  const faseKnapper = [
+    {
+      id: "projektering",
+      titel: "1. Projektering",
+      under: "Rundgang & overblik",
+    },
+    {
+      id: "dokument",
+      titel: "2. Projektdokument",
+      under: "Print til opgaven",
+    },
+    {
+      id: "salg",
+      titel: "3. Salgsfase",
+      under: "Tilbud & rabat",
+    },
+  ]
 
   return (
     <div className="app-shell app-shell-locked flex min-h-screen flex-col bg-desk text-ink">
@@ -221,34 +244,22 @@ export default function App() {
           <p className="mr-2 text-xs font-semibold tracking-[0.16em] text-copper uppercase">
             Fase
           </p>
-          <button
-            type="button"
-            className={`rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
-              fase === "projektering"
-                ? "bg-bench text-cream"
-                : "border border-line bg-desk text-ink hover:border-copper"
-            }`}
-            aria-pressed={fase === "projektering"}
-            onClick={() => setFase("projektering")}
-          >
-            1. Projektering
-            <span className="mt-0.5 block text-xs font-normal opacity-80">
-              Rundgang &amp; overblik
-            </span>
-          </button>
-          <button
-            type="button"
-            className={`rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
-              fase === "salg"
-                ? "bg-bench text-cream"
-                : "border border-line bg-desk text-ink hover:border-copper"
-            }`}
-            aria-pressed={fase === "salg"}
-            onClick={() => setFase("salg")}
-          >
-            2. Salgsfase
-            <span className="mt-0.5 block text-xs font-normal opacity-80">Tilbud &amp; rabat</span>
-          </button>
+          {faseKnapper.map((knap) => (
+            <button
+              key={knap.id}
+              type="button"
+              className={`rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
+                fase === knap.id
+                  ? "bg-bench text-cream"
+                  : "border border-line bg-desk text-ink hover:border-copper"
+              }`}
+              aria-pressed={fase === knap.id}
+              onClick={() => setFase(knap.id)}
+            >
+              {knap.titel}
+              <span className="mt-0.5 block text-xs font-normal opacity-80">{knap.under}</span>
+            </button>
+          ))}
         </div>
       </nav>
 
@@ -260,12 +271,21 @@ export default function App() {
             <OpgaveBygger tilbud={tilbud} onChange={setTilbud} />
           </div>
         </div>
-      ) : (
+      ) : null}
+
+      {fase === "dokument" ? (
+        <div className="fase-paneler grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,440px)_1fr] lg:items-start">
+          <ProjektdokumentPanel tilbud={tilbud} onChange={setTilbud} />
+          <ProjektdokumentVisning tilbud={tilbud} />
+        </div>
+      ) : null}
+
+      {fase === "salg" ? (
         <div className="fase-paneler grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,440px)_1fr] lg:items-start">
           <SalgsPanel tilbud={tilbud} onChange={setTilbud} />
           <TilbudsVisning tilbud={tilbud} />
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

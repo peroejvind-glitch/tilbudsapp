@@ -73,8 +73,8 @@ export function RundgangTjekliste({ tilbud, onChange }) {
           </button>
         </div>
         <p className="mt-2 text-sm text-cream/75">
-          Internt grundlag for projektet: hvad du så på stedet. Tid, materialer og ca.-pris kommer
-          fra linjerne til højre — ikke fra afkrydsningen.
+          Afkryds på stedet. Punkter og noter kommer med i projektdokumentet, som du kan printe og
+          tage med på opgaven. Tid, materialer og ca.-pris kommer fra linjerne til højre.
         </p>
         <p className="mt-2 text-xs text-cream/65" aria-live="polite">
           {antalAfkrydset} af {totalPunkter} punkter
