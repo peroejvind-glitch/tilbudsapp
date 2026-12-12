@@ -35,6 +35,59 @@ function erTimelinje(enhed) {
 }
 
 /**
+ * Kostpris for tilhørende monteringsmateriale (dåse/rør), med fallback til ekstraMaterialePris.
+ * @param {import("../data/elKatalog.js").MonteringsMetode | null} metode
+ * @param {boolean} inkluder
+ */
+function monteringsMaterialeKostpris(metode, inkluder) {
+  if (!inkluder || !metode) return 0
+  if (metode.tilhoerendeMateriale && typeof metode.tilhoerendeMateriale.kostpris === "number") {
+    return metode.tilhoerendeMateriale.kostpris
+  }
+  return metode.ekstraMaterialePris ?? 0
+}
+
+/**
+ * Om linjen skal inkludere monteringsmateriale (default true når metoden har tilhørende vare).
+ */
+function skalInkludereMonteringsMateriale(linje, metode) {
+  if (!metode) return false
+  const harTilhoerende =
+    Boolean(metode.tilhoerendeMateriale) || (metode.ekstraMaterialePris ?? 0) > 0
+  if (!harTilhoerende) return false
+  if (linje?.inkluderMonteringsMateriale === false) return false
+  if (linje?.inkluderMonteringsMateriale === true) return true
+  return Boolean(metode.tilhoerendeMateriale) || (metode.ekstraMaterialePris ?? 0) > 0
+}
+
+/**
+ * Aggregerer indkøbslinjer pr. vare/enhed/kostpris.
+ * @param {Map<string, { navn: string, enhed: string, antal: number, kostprisPrEnhed: number, samletKostpris: number, type: string }>} map
+ */
+function tilfoejIndkoeb(map, { navn, enhed, antal, kostprisPrEnhed, type }) {
+  const sikkertAntal = tilTal(antal)
+  const pris = rundoere(tilTal(kostprisPrEnhed))
+  if (sikkertAntal <= 0 || pris <= 0) return
+  const rentNavn = typeof navn === "string" && navn.trim() ? navn.trim() : "Uden navn"
+  const rentEnhed = enhed || "stk"
+  const noegle = `${type}|${rentNavn}|${rentEnhed}|${pris}`
+  const eksisterende = map.get(noegle)
+  if (eksisterende) {
+    eksisterende.antal = rundoere(eksisterende.antal + sikkertAntal)
+    eksisterende.samletKostpris = rundoere(eksisterende.antal * eksisterende.kostprisPrEnhed)
+  } else {
+    map.set(noegle, {
+      navn: rentNavn,
+      enhed: rentEnhed,
+      antal: sikkertAntal,
+      kostprisPrEnhed: pris,
+      samletKostpris: rundoere(sikkertAntal * pris),
+      type,
+    })
+  }
+}
+
+/**
  * Anti-overlap pr. tillaegGruppe + loft på automatiske %-tillæg.
  * @param {string[]} afkrydsedeIds
  * @param {number} basisTimerSkalérbare
@@ -183,6 +236,8 @@ export function beregnTilbud({
   let materialeKostpris = 0
   let basisTimerSkalerbare = 0
   let basisTimerFaste = 0
+  /** @type {Map<string, { navn: string, enhed: string, antal: number, kostprisPrEnhed: number, samletKostpris: number, type: string }>} */
+  const indkoebMap = new Map()
 
   const specifikation = liste.map((linje, index) => {
     const antal = tilTal(linje?.antal)
@@ -190,8 +245,9 @@ export function beregnTilbud({
     const materialepris = tilTal(linje?.materialepris)
     const metode = findMonteringsMetode(linje?.monteringsMetodeId)
     const tidsFaktor = metode?.tidsFaktor ?? 1
-    const ekstraMateriale = metode?.ekstraMaterialePris ?? 0
-    const kostprisPrEnhed = rundoere(materialepris + ekstraMateriale)
+    const inkluderMonteringsMateriale = skalInkludereMonteringsMateriale(linje, metode)
+    const monteringsKost = monteringsMaterialeKostpris(metode, inkluderMonteringsMateriale)
+    const kostprisPrEnhed = rundoere(materialepris + monteringsKost)
     const kostpris = rundoere(antal * kostprisPrEnhed)
     materialeKostpris = rundoere(materialeKostpris + kostpris)
 
@@ -208,6 +264,33 @@ export function beregnTilbud({
 
     const navn = typeof linje?.navn === "string" ? linje.navn.trim() : ""
 
+    tilfoejIndkoeb(indkoebMap, {
+      navn,
+      enhed: typeof linje?.enhed === "string" && linje.enhed ? linje.enhed : "stk",
+      antal,
+      kostprisPrEnhed: materialepris,
+      type: "hoved",
+    })
+
+    if (inkluderMonteringsMateriale && metode?.tilhoerendeMateriale) {
+      const mat = metode.tilhoerendeMateriale
+      tilfoejIndkoeb(indkoebMap, {
+        navn: mat.navn,
+        enhed: mat.enhed || "stk",
+        antal,
+        kostprisPrEnhed: mat.kostpris,
+        type: "montering",
+      })
+    } else if (inkluderMonteringsMateriale && monteringsKost > 0 && !metode?.tilhoerendeMateriale) {
+      tilfoejIndkoeb(indkoebMap, {
+        navn: `Monteringsmateriale (${metode?.navn ?? "ukendt"})`,
+        enhed: "stk",
+        antal,
+        kostprisPrEnhed: monteringsKost,
+        type: "montering",
+      })
+    }
+
     return {
       id: linje?.id ?? `linje-${index}`,
       navn,
@@ -215,6 +298,9 @@ export function beregnTilbud({
       enhed: typeof linje?.enhed === "string" && linje.enhed ? linje.enhed : "stk",
       antal,
       kostprisPrEnhed,
+      hovedKostprisPrEnhed: materialepris,
+      monteringsKostprisPrEnhed: monteringsKost,
+      inkluderMonteringsMateriale,
       materialer: 0,
       timer: basisTimer,
       basisTimer,
@@ -223,6 +309,7 @@ export function beregnTilbud({
       iAlt: 0,
       fritekst: Boolean(linje?.fritekst),
       monteringsMetodeNavn: metode?.navn ?? null,
+      tilhoerendeMaterialeNavn: metode?.tilhoerendeMateriale?.navn ?? null,
       kategori: typeof linje?.kategori === "string" ? linje.kategori : null,
     }
   })
@@ -267,6 +354,13 @@ export function beregnTilbud({
     const dage = Math.max(1, Math.ceil(estimeretArbejdsdage || 0.5))
     const materialer = rundoere(SERVICEVOGN_PRIS * dage)
     materialeKostpris = rundoere(materialeKostpris + materialer)
+    tilfoejIndkoeb(indkoebMap, {
+      navn: "Servicevogn/kørsel",
+      enhed: "dag",
+      antal: dage,
+      kostprisPrEnhed: SERVICEVOGN_PRIS,
+      type: "tilvalg",
+    })
     specifikation.push({
       id: "tilvalg-servicevogn",
       navn: "Servicevogn/kørsel",
@@ -313,6 +407,13 @@ export function beregnTilbud({
   if (rundgang.fastTillaegPris > 0) {
     const materialer = rundoere(rundgang.fastTillaegPris)
     materialeKostpris = rundoere(materialeKostpris + materialer)
+    tilfoejIndkoeb(indkoebMap, {
+      navn: "Bortskaffelse af affald",
+      enhed: "stk",
+      antal: 1,
+      kostprisPrEnhed: materialer,
+      type: "tilvalg",
+    })
     specifikation.push({
       id: "tilvalg-affald",
       navn: "Bortskaffelse af affald",
@@ -336,6 +437,18 @@ export function beregnTilbud({
   samledeTimer = rundoere(specifikation.reduce((sum, linje) => sum + linje.timer, 0))
   estimeretArbejdsdage = afrundTilHalveDage(samledeTimer)
 
+  const typeOrden = { hoved: 0, montering: 1, tilvalg: 2 }
+  const indkoebsListe = [...indkoebMap.values()].sort((a, b) => {
+    const typeDiff = (typeOrden[a.type] ?? 9) - (typeOrden[b.type] ?? 9)
+    if (typeDiff !== 0) return typeDiff
+    return a.navn.localeCompare(b.navn, "da")
+  })
+  const samletMaterialeKostpris = rundoere(
+    indkoebsListe.reduce((sum, post) => sum + post.samletKostpris, 0),
+  )
+  // Hold overblikkets materialeKostpris synkron med den aggregerede indkøbsliste.
+  materialeKostpris = samletMaterialeKostpris
+
   const materialer = rundoere(specifikation.reduce((sum, linje) => sum + linje.materialer, 0))
   const arbejdslon = rundoere(specifikation.reduce((sum, linje) => sum + linje.arbejdslon, 0))
   const subtotalEksklMoms = rundoere(materialer + arbejdslon)
@@ -358,6 +471,8 @@ export function beregnTilbud({
     specifikation,
     materialer,
     materialeKostpris,
+    samletMaterialeKostpris,
+    indkoebsListe,
     arbejdslon,
     subtotalEksklMoms,
     rabatProcent: sikkerRabat,

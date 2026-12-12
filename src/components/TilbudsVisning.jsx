@@ -34,7 +34,11 @@ function antalTekst(antal, enhed) {
 function linjeTitel(linje) {
   const navn = linje.navn || "Fritekstlinje"
   if (linje.monteringsMetodeNavn) {
-    return `${navn} (${linje.monteringsMetodeNavn})`
+    const daase =
+      linje.inkluderMonteringsMateriale && linje.tilhoerendeMaterialeNavn
+        ? ` · inkl. ${linje.tilhoerendeMaterialeNavn}`
+        : ""
+    return `${navn} (${linje.monteringsMetodeNavn}${daase})`
   }
   return navn
 }
