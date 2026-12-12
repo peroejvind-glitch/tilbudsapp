@@ -44,6 +44,30 @@ input::placeholder {
   container-type: inline-size;
 }
 
+/* Kun lås viewport-højde når der er plads nok — ellers scroller hele siden.
+   Indre panel-scroll må kun aktiveres i locked-tilstand, ellers spiser den musehjulet. */
+@media (min-width: 1024px) and (min-height: 760px) {
+  .app-shell-locked {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-shell-locked .fase-paneler {
+    overflow: hidden;
+    align-items: stretch;
+  }
+
+  .app-shell-locked .fase-paneler > * {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .app-shell-locked .panel-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 .spec-cards {
   display: none;
 }

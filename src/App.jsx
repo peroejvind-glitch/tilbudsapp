@@ -25,9 +25,9 @@ function SalgsPanel({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Salgsfase"
-      className="no-print flex h-full min-h-0 flex-col bg-bench text-cream"
+      className="no-print flex min-h-0 w-full flex-col bg-bench text-cream"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6">
+      <div className="panel-scroll min-h-0 flex-1 px-5 py-6">
         <header className="mb-6">
           <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Salgsfase</p>
           <h1 className="mt-1 font-serif text-4xl text-cream">Tilbud & rabat</h1>
@@ -157,32 +157,28 @@ function Overblikskort({ tilbud }) {
   return (
     <section
       aria-label="Internt overblik"
-      className="no-print shrink-0 border-b border-line bg-sheet px-4 py-3 sm:px-6"
+      className="no-print shrink-0 border-b border-line bg-sheet px-4 py-2.5 sm:px-6"
     >
-      <div className="mx-auto grid max-w-6xl gap-3 sm:grid-cols-3">
-        <div className="rounded-md border border-line bg-desk/60 px-4 py-3">
-          <p className="text-xs tracking-wide text-muted uppercase">Samlet tidsforbrug</p>
-          <p className="mt-1 font-serif text-2xl text-ink">
+      <div className="mx-auto grid max-w-6xl gap-2 sm:grid-cols-3">
+        <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
+          <p className="text-[11px] tracking-wide text-muted uppercase">Samlet tidsforbrug</p>
+          <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
             {tal.format(resultat.samledeTimer)} t
-          </p>
-          <p className="text-sm text-muted">
-            ca. {tal.format(resultat.estimeretArbejdsdage)} arbejdsdage
+            <span className="ml-2 text-sm font-sans text-muted">
+              · ca. {tal.format(resultat.estimeretArbejdsdage)} dage
+            </span>
           </p>
         </div>
-        <div className="rounded-md border border-line bg-desk/60 px-4 py-3">
-          <p className="text-xs tracking-wide text-muted uppercase">Materialekostpris</p>
-          <p className="mt-1 font-serif text-2xl text-ink">
+        <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
+          <p className="text-[11px] tracking-wide text-muted uppercase">Materialekostpris</p>
+          <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
             {kroner.format(resultat.materialeKostpris)}
           </p>
-          <p className="text-sm text-muted">Indkøb ekskl. moms</p>
         </div>
-        <div className="rounded-md border border-line bg-desk/60 px-4 py-3">
-          <p className="text-xs tracking-wide text-muted uppercase">Estimeret salgspris</p>
-          <p className="mt-1 font-serif text-2xl text-ink">
+        <div className="rounded-md border border-line bg-desk/60 px-3 py-2">
+          <p className="text-[11px] tracking-wide text-muted uppercase">Estimeret salgspris</p>
+          <p className="mt-0.5 font-serif text-xl text-ink sm:text-2xl">
             {kroner.format(resultat.totalInklMoms)}
-          </p>
-          <p className="text-sm text-muted">
-            {kroner.format(resultat.totalEksklMoms)} ekskl. moms
           </p>
         </div>
       </div>
@@ -208,10 +204,10 @@ export default function App() {
   })
 
   return (
-    <div className="app-shell flex min-h-screen flex-col bg-desk text-ink lg:h-dvh lg:overflow-hidden">
+    <div className="app-shell app-shell-locked flex min-h-screen flex-col bg-desk text-ink">
       <nav
         aria-label="Arbejdsfase"
-        className="no-print shrink-0 border-b border-line bg-sheet px-4 py-3 sm:px-6"
+        className="no-print shrink-0 border-b border-line bg-sheet px-4 py-2.5 sm:px-6"
       >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
           <p className="mr-2 text-xs font-semibold tracking-[0.16em] text-copper uppercase">
@@ -251,13 +247,13 @@ export default function App() {
       {fase === "projektering" ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <Overblikskort tilbud={tilbud} />
-          <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(340px,1fr)] lg:overflow-hidden">
+          <div className="fase-paneler grid min-h-0 flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(340px,1fr)] lg:items-start">
             <RundgangTjekliste tilbud={tilbud} onChange={setTilbud} />
             <OpgaveBygger tilbud={tilbud} onChange={setTilbud} />
           </div>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,440px)_1fr] lg:overflow-hidden">
+        <div className="fase-paneler grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,440px)_1fr] lg:items-start">
           <SalgsPanel tilbud={tilbud} onChange={setTilbud} />
           <TilbudsVisning tilbud={tilbud} />
         </div>

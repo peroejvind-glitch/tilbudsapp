@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import {
-  besvaerlighedsGrader,
   elKatalog,
+  findBesvaerlighedsGrad,
   monteringsMetoderForKategori,
   standardMonteringsMetodeId,
 } from "../data/elKatalog.js"
@@ -68,7 +68,7 @@ export function OpgaveBygger({ tilbud, onChange }) {
   }, [onChange])
 
   const resultat = beregnTilbud(tilbud)
-  const besvaerlighedsGradId = tilbud.besvaerlighedsGradId ?? "standard"
+  const besvaerlighed = findBesvaerlighedsGrad(tilbud.besvaerlighedsGradId ?? "standard")
   const inkluderServicevogn = Boolean(tilbud.inkluderServicevogn)
   const inkluderSlutkontrol = Boolean(tilbud.inkluderSlutkontrol)
 
@@ -136,9 +136,9 @@ export function OpgaveBygger({ tilbud, onChange }) {
   return (
     <aside
       aria-label="Opgavebygger"
-      className="no-print flex h-auto min-h-0 flex-col bg-bench text-cream lg:h-full"
+      className="no-print flex min-h-0 w-full flex-col bg-bench text-cream"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 pb-8">
+      <div className="panel-scroll min-h-0 flex-1 px-5 py-6 pb-8">
         <header className="mb-6">
           <p className="text-xs font-semibold tracking-[0.18em] text-copper uppercase">Eltilbud</p>
           <h1 className="mt-1 font-serif text-4xl text-cream">Byg opgaven</h1>
@@ -165,21 +165,10 @@ export function OpgaveBygger({ tilbud, onChange }) {
               <span className="shrink-0 text-xs text-muted">kr/t</span>
             </span>
           </label>
-          <label className="mt-3 block text-xs text-cream/70" htmlFor="besvaerlighed">
-            Besværlighedsgrad
-            <select
-              id="besvaerlighed"
-              className="mt-1 w-full rounded-md bg-cream px-3 py-2 text-sm text-ink outline-none"
-              value={besvaerlighedsGradId}
-              onChange={(event) => saetFelt("besvaerlighedsGradId", event.target.value)}
-            >
-              {besvaerlighedsGrader.map((grad) => (
-                <option key={grad.id} value={grad.id}>
-                  {grad.navn}
-                </option>
-              ))}
-            </select>
-          </label>
+          <p className="mt-3 rounded-md bg-bench-raised px-3 py-2 text-xs text-cream/80">
+            Besværlighed styres fra rundgangen:{" "}
+            <span className="font-semibold text-cream">{besvaerlighed.navn}</span>
+          </p>
           <div className="mt-3 grid gap-2">
             <label className="flex items-start gap-2 text-xs text-cream/80" htmlFor="servicevogn">
               <input
